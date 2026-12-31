@@ -1,0 +1,2559 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SlotBench v1.2 — Banco Rodaggio a Secco & Telemetria Micromotori Slot</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-alt: #0f1520;
+      --border: #233044;
+      --border-light: #334663;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --cyan: #22d3ee;
+      --cyan-bg: rgba(34, 211, 238, 0.14);
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body { padding-bottom: 76px; }
+    @media (min-width: 960px) { body { padding-bottom: 28px; } }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+    .text-amber { color: var(--amber); }
+    .text-cyan { color: var(--cyan); }
+    .text-green { color: var(--green); }
+    .text-red { color: var(--red); }
+    .text-muted { color: var(--muted); }
+    .text-dim { color: var(--dim); }
+
+    /* HEADER */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 15, 23, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px; margin: 0 auto;
+      padding: 0 14px; height: 58px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--amber-bg); border: 1px solid rgba(245, 158, 11, 0.45);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      color: var(--amber);
+    }
+    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; }
+    .brand-sub { font-size: 11px; color: var(--muted); display: none; }
+    @media (min-width: 640px) { .brand-sub { display: block; } }
+
+    .nav-desktop {
+      display: none; gap: 4px; background: var(--card);
+      padding: 4px; border-radius: 12px; border: 1px solid var(--border);
+    }
+    @media (min-width: 960px) { .nav-desktop { display: flex; } }
+    .nav-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: .15s;
+    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { background: var(--amber); color: #0b0f17; }
+    .nav-count {
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 99px;
+      background: rgba(255,255,255,0.12);
+    }
+    .nav-btn.active .nav-count { background: rgba(11,15,23,0.2); color: #0b0f17; }
+
+    .storage-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 99px; font-size: 11px; font-family: var(--font-mono);
+      border: 1px solid var(--border); background: var(--card); white-space: nowrap;
+    }
+    .storage-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .storage-ok { color: var(--green); border-color: rgba(16,185,129,0.4); }
+    .storage-ok .storage-dot { background: var(--green); }
+    .storage-warn { color: var(--amber); border-color: rgba(245,158,11,0.45); }
+    .storage-warn .storage-dot { background: var(--amber); }
+
+    /* MOBILE NAV */
+    .nav-mobile {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      background: rgba(11, 15, 23, 0.96); backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px;
+    }
+    @media (min-width: 960px) { .nav-mobile { display: none; } }
+    .nav-mob-btn {
+      background: transparent; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 5px 2px; border-radius: 8px; font-size: 10px; font-weight: 600; cursor: pointer;
+    }
+    .nav-mob-btn.active { color: var(--amber); background: var(--card); }
+    .nav-mob-btn span.ico { font-size: 15px; line-height: 1; }
+
+    /* LAYOUT */
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px 14px; }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .grid-12 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 768px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (min-width: 1024px) {
+      .grid-12 { grid-template-columns: repeat(12, 1fr); }
+      .col-5 { grid-column: span 5; }
+      .col-7 { grid-column: span 7; }
+    }
+
+    /* CARDS & HEADINGS */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .sec-title {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* FORMS & BUTTONS */
+    .field-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px;
+    }
+    label.lbl { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%; background: var(--card-alt); color: var(--text);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none; transition: .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
+    input.mono-in { font-family: var(--font-mono); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 14px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--card-alt); color: var(--text);
+      cursor: pointer; transition: .15s; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--border-light); background: #1a2333; }
+    .btn-amber { background: var(--amber); color: #0b0f17; border-color: var(--amber); }
+    .btn-amber:hover { background: #fbbf24; }
+    .btn-amber-soft { background: var(--amber-bg); color: var(--amber); border-color: rgba(245,158,11,0.45); }
+    .btn-cyan { background: #0891b2; color: #fff; border-color: #0891b2; }
+    .btn-cyan:hover { background: #06b6d4; }
+    .btn-cyan-soft { background: var(--cyan-bg); color: var(--cyan); border-color: rgba(34,211,238,0.4); }
+    .btn-green { background: var(--green); color: #052e16; border-color: var(--green); }
+    .btn-green:hover { background: #34d399; }
+    .btn-green-soft { background: var(--green-bg); color: var(--green); border-color: rgba(16,185,129,0.4); }
+    .btn-red-soft { background: var(--red-bg); color: var(--red); border-color: rgba(239,68,68,0.4); }
+    .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 8px; }
+
+    /* BANNERS & BADGES */
+    .banner {
+      padding: 10px 12px; border-radius: var(--radius-sm); font-size: 12px;
+      display: flex; align-items: center; gap: 8px; border: 1px solid transparent;
+    }
+    .banner-amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.45); color: #fde68a; }
+    .banner-cyan { background: var(--cyan-bg); border-color: rgba(34,211,238,0.4); color: #a5f3fc; }
+    .banner-green { background: var(--green-bg); border-color: rgba(16,185,129,0.4); color: #a7f3d0; }
+    .banner-red { background: var(--red-bg); border-color: rgba(239,68,68,0.45); color: #fecaca; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .badge-gray { background: #1e293b; color: #cbd5e1; }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+    .badge-cyan { background: var(--cyan-bg); color: var(--cyan); }
+
+    /* PILLS */
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      padding: 5px 11px; border-radius: 99px; font-size: 11px; font-weight: 600;
+      background: var(--card-alt); border: 1px solid var(--border); color: var(--muted);
+      cursor: pointer; transition: .15s;
+    }
+    .pill:hover { color: var(--text); border-color: var(--border-light); }
+    .pill.active { background: var(--cyan-bg); border-color: var(--cyan); color: var(--cyan); }
+
+    /* CHECKLIST & TIMER */
+    .check-item {
+      display: flex; align-items: flex-start; gap: 9px; padding: 8px 10px;
+      border-radius: var(--radius-sm); background: var(--card-alt);
+      border: 1px solid var(--border); cursor: pointer; font-size: 12px;
+    }
+    .check-item input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--green); flex-shrink: 0; }
+    .phase-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+    @media (min-width: 640px) { .phase-tabs { grid-template-columns: repeat(4, 1fr); } }
+    .phase-btn {
+      padding: 7px 6px; border-radius: 9px; font-size: 11px; font-weight: 600;
+      background: var(--card-alt); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .phase-btn.active { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
+    .timer-box {
+      background: var(--card-alt); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .timer-digits { font-size: 42px; font-weight: 700; color: var(--amber); line-height: 1; }
+    .timer-controls { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+
+    /* KPI BOXES */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+    .kpi {
+      background: var(--card-alt); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 10px;
+    }
+    .kpi-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+
+    /* TABLES */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    thead { background: var(--card-alt); color: var(--muted); }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: var(--text); }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    tbody tr.clickable { cursor: pointer; }
+
+    /* CHARTS */
+    .chart-box {
+      position: relative; width: 100%; height: 270px;
+      background: var(--card-alt); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px;
+    }
+    .chart-box-tall { height: 310px; }
+
+    /* DETAILS ACCORDION */
+    details.acc { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+    details.acc summary {
+      padding: 13px 16px; cursor: pointer; font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; list-style: none;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    details.acc summary::-webkit-details-marker { display: none; }
+    details.acc .acc-body { padding: 0 16px 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(5, 8, 14, 0.82); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal {
+      background: var(--card); border: 1px solid var(--border-light);
+      border-radius: 16px; width: 100%; max-width: 720px; max-height: 92vh;
+      overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal-sm { max-width: 440px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .modal-close {
+      background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1;
+    }
+    .modal-close:hover { color: var(--text); }
+
+    /* TOAST */
+    .toast {
+      position: fixed; top: 68px; right: 16px; z-index: 80; max-width: 340px;
+      padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    }
+
+    /* ROTATION DIAGRAM */
+    .rot-diagram {
+      background: var(--card-alt); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 12px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .seg-group {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--card-alt); padding: 4px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .seg-btn {
+      padding: 6px; border-radius: 7px; border: none; font-size: 12px; font-weight: 600;
+      background: transparent; color: var(--muted); cursor: pointer;
+    }
+    .seg-btn.active { background: var(--cyan-bg); color: var(--cyan); border: 1px solid rgba(34,211,238,0.4); }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SlotBench <span class="mono text-amber">v1.2</span></div>
+          <div class="brand-sub">Banco Rodaggio a Secco & Telemetria Micromotori Slot</div>
+        </div>
+      </div>
+
+      <nav class="nav-desktop" id="desktopNav">
+        <button class="nav-btn active" data-tab="live">Banco Live</button>
+        <button class="nav-btn" data-tab="motors">Motori & Storico <span class="nav-count" id="cntMotors">0</span></button>
+        <button class="nav-btn" data-tab="compare">Confronto & Grafici <span class="nav-count" id="cntCompare">0</span></button>
+        <button class="nav-btn" data-tab="catalog">Catalogo Modelli <span class="nav-count" id="cntCatalog">38</span></button>
+        <button class="nav-btn" data-tab="export">Export & Dati</button>
+      </nav>
+
+      <div id="storageBadge" class="storage-badge storage-ok">
+        <span class="storage-dot"></span>
+        <span id="storageText">Salvato in Locale</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==================== TAB 1: BANCO LIVE ==================== -->
+    <section id="view-live" class="tab-view stack">
+
+      <!-- 1. Selezione Motore -->
+      <div class="card">
+        <div class="card-header">
+          <div class="sec-title text-cyan"><span class="dot" style="background:var(--cyan)"></span>1. Motore Slave & Master</div>
+          <button class="btn btn-amber-soft btn-sm" id="btnQuickNewMotor">+ Nuovo Motore</button>
+        </div>
+        <div class="grid-3">
+          <div>
+            <label class="lbl">Motore da Rodare (Slave)</label>
+            <select id="liveMotorSelect"></select>
+          </div>
+          <div>
+            <label class="lbl">Motore Master sul Banco</label>
+            <input type="text" id="liveMasterName" value="NSR King 21K Master" />
+          </div>
+          <div>
+            <label class="lbl">Specifiche Modello Selezionato</label>
+            <div id="liveModelSpecs" class="mono" style="background:var(--card-alt);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:11px;color:var(--muted);">
+              Seleziona o crea un motore
+            </div>
+          </div>
+        </div>
+        <div id="spacerBanner" class="banner banner-amber hidden" style="margin-top:10px;">
+          <strong>⚠️ Cassa corta rilevata (<span id="spacerCanText">FC-130</span>):</strong> inserisci lo spessore stampato da <strong>7,0 mm</strong> nella culla slave.
+        </div>
+      </div>
+
+      <!-- 2. Calcolatore Verso + 3. Checklist -->
+      <div class="grid-12">
+        <div class="card col-7">
+          <div class="card-header">
+            <div class="sec-title text-amber"><span class="dot" style="background:var(--amber)"></span>2. Verso di Rotazione (Fronte-Fronte)</div>
+            <span class="badge badge-red">Cavi slave APERTI e isolati (mai in corto)</span>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div>
+              <label class="lbl">Configurazione Telaio</label>
+              <select id="calcChassis">
+                <option value="Anglewinder">Anglewinder (AW)</option>
+                <option value="Sidewinder">Sidewinder (SW)</option>
+                <option value="Inline">Inline (IL)</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl">Verso Marcia in Gara sullo SLAVE</label>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" id="btnSlaveCW">Orario (CW ↻)</button>
+                <button type="button" class="seg-btn" id="btnSlaveCCW">Antiorario (CCW ↺)</button>
+              </div>
+            </div>
+          </div>
+          <div class="rot-diagram">
+            <div>
+              <div style="font-size:10px;text-transform:uppercase;color:var(--muted);">Imposta sul MASTER (visto dal suo albero)</div>
+              <div id="masterDirBig" class="mono text-amber" style="font-size:18px;font-weight:700;margin-top:2px;">ANTIORARIO (CCW) ↺</div>
+            </div>
+            <svg width="230" height="58" viewBox="0 0 230 58" aria-label="Schema motori fronte-fronte">
+              <!-- Master -->
+              <rect x="6" y="14" width="66" height="30" rx="5" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+              <text x="39" y="33" text-anchor="middle" fill="#f59e0b" font-size="10" font-family="monospace" font-weight="700">MASTER</text>
+              <line x1="72" y1="29" x2="96" y2="29" stroke="#cbd5e1" stroke-width="3"/>
+              <!-- Tubo silicone -->
+              <rect x="92" y="22" width="46" height="14" rx="4" fill="rgba(34,211,238,0.22)" stroke="#22d3ee" stroke-width="1.2"/>
+              <text x="115" y="15" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="monospace">gap 3-4mm</text>
+              <!-- Slave -->
+              <line x1="134" y1="29" x2="158" y2="29" stroke="#cbd5e1" stroke-width="3"/>
+              <rect x="158" y="14" width="66" height="30" rx="5" fill="#1e293b" stroke="#22d3ee" stroke-width="1.5"/>
+              <text x="191" y="33" text-anchor="middle" fill="#22d3ee" font-size="10" font-family="monospace" font-weight="700">SLAVE</text>
+              <text id="svgMasterDir" x="39" y="55" text-anchor="middle" fill="#f59e0b" font-size="10" font-family="monospace">CCW ↺</text>
+              <text id="svgSlaveDir" x="191" y="55" text-anchor="middle" fill="#22d3ee" font-size="10" font-family="monospace">CW ↻</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card col-5">
+          <div class="card-header">
+            <div class="sec-title text-green"><span class="dot" style="background:var(--green)"></span>3. Checklist Pre-Avvio</div>
+            <span class="badge badge-gray mono" id="checklistBadge">0/4</span>
+          </div>
+          <div class="stack" style="gap:7px;">
+            <label class="check-item"><input type="checkbox" class="precheck" /><span><strong>Bronzine lubrificate</strong> (micro-goccia sintetica, mai sul collettore)</span></label>
+            <label class="check-item"><input type="checkbox" class="precheck" /><span><strong>Alberi sgrassati</strong> + tubo silicone con gap 3-4 mm</span></label>
+            <label class="check-item"><input type="checkbox" class="precheck" /><span><strong>Cavi slave aperti e isolati</strong> (mai in cortocircuito)</span></label>
+            <label class="check-item"><input type="checkbox" class="precheck" /><span><strong>Slitta bloccata col cuneo</strong> e cavallotti in sede</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Baseline Pre-Rodaggio -->
+      <details class="acc" open>
+        <summary>
+          <span class="text-cyan">4. Baseline Pre-Rodaggio <span class="text-dim" style="text-transform:none;font-weight:400;">(tutti i campi opzionali)</span></span>
+          <span class="text-muted">▼</span>
+        </summary>
+        <div class="acc-body">
+          <div class="field-grid">
+            <div><label class="lbl">V Rif. (V)</label><input type="text" inputmode="decimal" class="mono-in" id="preV" value="12.0" /></div>
+            <div><label class="lbl">I Vuoto Pre (A)</label><input type="text" inputmode="decimal" class="mono-in" id="preI" placeholder="0.350" /></div>
+            <div><label class="lbl">RPM Pre</label><input type="text" inputmode="numeric" class="mono-in" id="preRpm" placeholder="21000" /></div>
+            <div><label class="lbl">Back-EMF Pre (V)</label><input type="text" inputmode="decimal" class="mono-in" id="preEmf" placeholder="3.80" /></div>
+            <div><label class="lbl">Freno Pre (g)</label><input type="text" inputmode="decimal" class="mono-in" id="preDf" placeholder="165" /></div>
+            <div>
+              <label class="lbl">Scintillio Pre (0-3)</label>
+              <select id="preSpark">
+                <option value="">--</option>
+                <option value="0">0 - Assente</option>
+                <option value="1">1 - Minimo</option>
+                <option value="2">2 - Medio</option>
+                <option value="3">3 - Forte</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            <label class="lbl">Note Pre-Rodaggio</label>
+            <input type="text" id="preNotes" placeholder="es. Motore nuovo di scatola, leggero rumore spazzole" />
+          </div>
+        </div>
+      </details>
+
+      <!-- 5. Timer 4 Fasi + Diagnostica Live -->
+      <div class="grid-12">
+        <div class="card col-7">
+          <div class="card-header">
+            <div class="sec-title text-amber"><span class="dot" style="background:var(--amber)"></span>5. Timer Guidato 4 Fasi</div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="toggleAudio" checked style="accent-color:var(--amber);" /> Beep ogni 5 min & fine fase
+            </label>
+          </div>
+          <div class="phase-tabs" id="phaseTabs"></div>
+          <div class="timer-box">
+            <div>
+              <div id="phaseTitle" style="font-weight:700;font-size:14px;">Fase 1: Sgrosso spazzole</div>
+              <div id="phaseTarget" class="mono text-cyan" style="font-size:11px;margin-top:2px;">2.5-3.0 V Master | 3500-5000 RPM</div>
+              <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+                <span style="font-size:11px;color:var(--muted);">Durata (min):</span>
+                <input type="number" id="phaseDurInput" min="1" max="120" value="15" class="mono-in" style="width:68px;padding:4px 6px;text-align:center;" />
+              </div>
+            </div>
+            <div style="text-align:center;">
+              <div class="timer-digits mono" id="timerDisplay">15:00</div>
+              <div class="mono text-muted" style="font-size:11px;margin-top:4px;" id="timerTotalDisplay">Sessione: 00:00</div>
+            </div>
+          </div>
+          <div class="timer-controls">
+            <button class="btn" id="btnPrevPhase">◀ Prec</button>
+            <button class="btn btn-green" id="btnTimerToggle">▶ Avvia</button>
+            <button class="btn" id="btnTimerReset">↺ Reset</button>
+            <button class="btn" id="btnNextPhase">Succ ▶</button>
+          </div>
+        </div>
+
+        <div class="card col-5" style="display:flex;flex-direction:column;">
+          <div class="card-header">
+            <div class="sec-title text-cyan"><span class="dot" style="background:var(--cyan)"></span>Diagnostica Live</div>
+          </div>
+          <div class="kpi-grid" style="margin-bottom:10px;">
+            <div class="kpi">
+              <div class="kpi-lbl">Calo I Master</div>
+              <div class="kpi-val mono" id="diagDrop">--</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-lbl">Letture Fase</div>
+              <div class="kpi-val mono" id="diagCount">0</div>
+            </div>
+          </div>
+          <div id="diagAlerts" class="stack" style="gap:8px;flex:1;overflow-y:auto;max-height:175px;"></div>
+        </div>
+      </div>
+
+      <!-- 6. Letture Live + Grafico Live -->
+      <div class="grid-12">
+        <div class="card col-5">
+          <div class="card-header">
+            <div class="sec-title text-green"><span class="dot" style="background:var(--green)"></span>6. Registra Lettura Live</div>
+          </div>
+          <form id="readingForm" class="stack" style="gap:10px;">
+            <div class="field-grid" style="grid-template-columns:repeat(3, 1fr);">
+              <div><label class="lbl">V Master (V)</label><input type="text" inputmode="decimal" class="mono-in" id="rdVMaster" value="2.8" /></div>
+              <div><label class="lbl text-amber">I Master (A)</label><input type="text" inputmode="decimal" class="mono-in" id="rdIMaster" placeholder="0.380" style="border-color:rgba(245,158,11,0.5);" /></div>
+              <div><label class="lbl">Back-EMF (V)</label><input type="text" inputmode="decimal" class="mono-in" id="rdEmf" placeholder="2.40" /></div>
+              <div><label class="lbl">RPM</label><input type="text" inputmode="numeric" class="mono-in" id="rdRpm" placeholder="4500" /></div>
+              <div><label class="lbl">T Master (°C)</label><input type="text" inputmode="decimal" class="mono-in" id="rdTMaster" placeholder="32" /></div>
+              <div><label class="lbl">T Slave (°C)</label><input type="text" inputmode="decimal" class="mono-in" id="rdTSlave" placeholder="26" /></div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="rdNote" placeholder="Nota breve (es. olio bronzine)" />
+              <button type="submit" class="btn btn-cyan">+ Registra Lettura</button>
+            </div>
+          </form>
+
+          <div class="table-wrap" style="margin-top:12px;max-height:210px;overflow-y:auto;">
+            <table class="mono">
+              <thead>
+                <tr><th>Min</th><th>F</th><th class="text-amber">I(A)</th><th>EMF</th><th>RPM</th><th>T°</th><th></th></tr>
+              </thead>
+              <tbody id="readingsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-7">
+          <div class="card-header">
+            <div class="sec-title text-cyan"><span class="dot" style="background:var(--cyan)"></span>Grafico Telemetria Live</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:11px;color:var(--muted);">Asse Y2:</span>
+              <select id="liveY2Select" style="width:auto;padding:4px 8px;font-size:11px;">
+                <option value="emf">Back-EMF Slave (V)</option>
+                <option value="rpm">Regime (RPM)</option>
+                <option value="temp">Temp Master/Slave (°C)</option>
+              </select>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="liveChartCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Verifica Finale Post-Rodaggio & Salvataggio -->
+      <div class="card">
+        <div class="card-header">
+          <div class="sec-title text-green"><span class="dot" style="background:var(--green)"></span>7. Verifica Finale Post-Rodaggio & Salvataggio</div>
+          <span class="text-muted" style="font-size:11px;">Salvabile anche senza letture intermedie (solo Pre e/o Post)</span>
+        </div>
+        <div class="field-grid" style="margin-bottom:10px;">
+          <div><label class="lbl text-green">I Vuoto Post (A)</label><input type="text" inputmode="decimal" class="mono-in" id="postI" placeholder="0.285" style="border-color:rgba(16,185,129,0.5);" /></div>
+          <div><label class="lbl">RPM Post</label><input type="text" inputmode="numeric" class="mono-in" id="postRpm" placeholder="22000" /></div>
+          <div><label class="lbl">Back-EMF Post (V)</label><input type="text" inputmode="decimal" class="mono-in" id="postEmf" placeholder="3.95" /></div>
+          <div><label class="lbl">Freno Post (g)</label><input type="text" inputmode="decimal" class="mono-in" id="postDf" placeholder="165" /></div>
+          <div>
+            <label class="lbl">Scintillio Post (0-3)</label>
+            <select id="postSpark">
+              <option value="">--</option>
+              <option value="0">0 - Assente</option>
+              <option value="1">1 - Minimo</option>
+              <option value="2">2 - Medio</option>
+              <option value="3">3 - Forte</option>
+            </select>
+          </div>
+          <div><label class="lbl">Temp Max (°C)</label><input type="text" inputmode="decimal" class="mono-in" id="postTemp" placeholder="38" /></div>
+          <div>
+            <label class="lbl">Stato Finale</label>
+            <select id="postStatus">
+              <option value="Rodato">Rodato</option>
+              <option value="In corso">In corso</option>
+              <option value="Da verificare">Da verificare</option>
+              <option value="Scartato">Scartato</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="margin-bottom:12px;">
+          <div class="kpi"><div class="kpi-lbl">Δ Corrente</div><div class="kpi-val mono" id="deltaI">--</div></div>
+          <div class="kpi"><div class="kpi-lbl">Δ RPM</div><div class="kpi-val mono" id="deltaRpm">--</div></div>
+          <div class="kpi"><div class="kpi-lbl">Δ Scintillio</div><div class="kpi-val mono" id="deltaSpark">--</div></div>
+          <div class="kpi"><div class="kpi-lbl">Check Catalogo</div><div class="kpi-val mono" id="deltaRange">--</div></div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <input type="text" id="postNotes" placeholder="Note finali sessione (es. pulito con spray secco, pronto gara)" style="flex:1;min-width:220px;" />
+          <button class="btn btn-green" id="btnSaveSession">💾 Salva Sessione nel Database</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MOTORI & STORICO ==================== -->
+    <section id="view-motors" class="tab-view stack hidden">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;">
+            <input type="text" id="motorSearch" placeholder="Cerca matricola, modello o note..." style="flex:1;min-width:180px;" />
+            <select id="motorFilterBrand" style="width:auto;min-width:130px;"></select>
+            <select id="motorFilterModel" style="width:auto;max-width:220px;"></select>
+            <select id="motorFilterStatus" style="width:auto;">
+              <option value="">Tutti gli stati</option>
+              <option value="Da rodare">Da rodare</option>
+              <option value="In corso">In corso</option>
+              <option value="Rodato">Rodato</option>
+              <option value="Da verificare">Da verificare</option>
+              <option value="Scartato">Scartato</option>
+            </select>
+          </div>
+          <button class="btn btn-amber" id="btnAddMotor">+ Nuovo Motore</button>
+        </div>
+      </div>
+      <div id="motorsList" class="grid-2"></div>
+    </section>
+
+    <!-- ==================== TAB 3: CONFRONTO & GRAFICI ==================== -->
+    <section id="view-compare" class="tab-view stack hidden">
+      <div class="card stack" style="gap:12px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div>
+            <div style="font-weight:700;font-size:15px;">Confronto & Grafici Motori</div>
+            <div class="text-muted" style="font-size:12px;">Clicca una riga della tabella per aprire il dettaglio sessione. I valori migliori sono in verde.</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);cursor:pointer;">
+              <input type="checkbox" id="cmpIncludePre" checked style="accent-color:var(--cyan);width:15px;height:15px;" />
+              Includi motori con sola Baseline Pre
+            </label>
+            <select id="cmpFilterBrand" style="width:auto;min-width:130px;"></select>
+            <select id="cmpFilterModel" style="width:auto;max-width:220px;"></select>
+          </div>
+        </div>
+
+        <div class="pill-row" id="cmpModelPills"></div>
+        <div id="cmpMixedWarning" class="banner banner-amber hidden">
+          ℹ️ Stai confrontando <strong>modelli o classi diverse</strong>: filtra per modello esatto per un confronto omogeneo.
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header" style="margin-bottom:8px;">
+            <div class="sec-title text-cyan"><span class="dot" style="background:var(--cyan)"></span>Mappa Efficienza: Corrente (A) vs RPM</div>
+            <span id="scatterOverlapBadge" class="badge badge-amber hidden">Valori coincidenti (offset visivo attivo)</span>
+          </div>
+          <div class="chart-box chart-box-tall">
+            <canvas id="compareScatterCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:8px;">
+            <div class="sec-title text-amber"><span class="dot" style="background:var(--amber)"></span>Confronto Diretto Multi-Parametro</div>
+            <select id="cmpBarMetric" style="width:auto;padding:4px 8px;font-size:11px;">
+              <option value="currentA">Corrente a Vuoto (A) [min migliore]</option>
+              <option value="rpm">RPM [max migliore]</option>
+              <option value="rpmPerA">Efficienza (RPM/A)</option>
+              <option value="downforceG">Freno Magnetico (g)</option>
+              <option value="emfV">Back-EMF (V)</option>
+              <option value="deltaIPct">Δ Corrente Rodaggio (%)</option>
+              <option value="prePostI">Confronto Pre vs Post — Corrente (A)</option>
+              <option value="prePostRpm">Confronto Pre vs Post — RPM</option>
+            </select>
+          </div>
+          <div class="chart-box chart-box-tall">
+            <canvas id="compareBarCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="table-wrap" style="border:none;">
+          <table class="mono">
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="code">Matricola ↕</th>
+                <th class="sortable" data-sort="modelName">Modello ↕</th>
+                <th class="sortable" data-sort="status">Stato ↕</th>
+                <th class="sortable" data-sort="source">Fonte ↕</th>
+                <th class="sortable" data-sort="currentA">I Vuoto (A) ↕</th>
+                <th class="sortable" data-sort="rpm">RPM ↕</th>
+                <th class="sortable" data-sort="rpmPerA">RPM/A ↕</th>
+                <th class="sortable" data-sort="emfV">Back-EMF ↕</th>
+                <th class="sortable" data-sort="downforceG">Freno (g) ↕</th>
+                <th class="sortable" data-sort="spark">Scint. ↕</th>
+                <th class="sortable" data-sort="deltaIPct">Δ I % ↕</th>
+                <th class="sortable" data-sort="deltaRpmPct">Δ RPM % ↕</th>
+              </tr>
+            </thead>
+            <tbody id="compareTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: CATALOGO MODELLI ==================== -->
+    <section id="view-catalog" class="tab-view stack hidden">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;">
+            <input type="text" id="catSearch" placeholder="Cerca nome, codice o marca..." style="flex:1;min-width:180px;" />
+            <select id="catFilterBrand" style="width:auto;min-width:140px;"></select>
+            <select id="catFilterCan" style="width:auto;">
+              <option value="">Tutte le casse</option>
+              <option value="FK-180">FK-180 (Long-Can)</option>
+              <option value="FC-130">FC-130 (Short-Can)</option>
+              <option value="S-Can">S-Can</option>
+              <option value="Slim-Can">Slim-Can</option>
+              <option value="Altro">Altro</option>
+            </select>
+          </div>
+          <button class="btn btn-amber" id="btnAddCatalog">+ Nuovo Modello</button>
+        </div>
+        <div id="catStats" class="mono text-muted" style="font-size:11px;margin-top:10px;"></div>
+      </div>
+      <div id="catalogGrid" class="grid-3"></div>
+    </section>
+
+    <!-- ==================== TAB 5: EXPORT & DATI ==================== -->
+    <section id="view-export" class="tab-view stack hidden">
+      <div class="grid-2">
+        <div class="card stack" style="gap:10px;">
+          <div class="sec-title text-cyan">Export CSV (Excel / Numbers IT)</div>
+          <p class="text-muted" style="font-size:12px;">Separatore punto e virgola (<code>;</code>) e codifica UTF-8 BOM.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="btn" id="btnExpMotorsCsv">📄 Riepilogo Motori (.csv)</button>
+            <button class="btn" id="btnExpSessionsCsv">📈 Sessioni & Letture (.csv)</button>
+          </div>
+        </div>
+
+        <div class="card stack" style="gap:10px;">
+          <div class="sec-title text-amber">Backup & Ripristino JSON</div>
+          <p class="text-muted" style="font-size:12px;">Include motori, sessioni e modelli personalizzati. Compatibile anche con backup v1.0 / v2.0.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="btn btn-amber" id="btnExpJson">⬇ Scarica Backup (.json)</button>
+            <label class="btn" style="cursor:pointer;">
+              ⬆ Ripristina JSON
+              <input type="file" id="inputImpJson" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div class="sec-title text-green">Dati Demo (4 Motori)</div>
+            <p class="text-muted" style="font-size:12px;margin-top:4px;">Carica 4 motori con sessioni, letture e un caso di valori identici per testare subito grafici e confronto.</p>
+          </div>
+          <button class="btn btn-green-soft" id="btnLoadDemo">⚡ Carica 4 Motori Demo</button>
+        </div>
+
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-color:rgba(239,68,68,0.35);">
+          <div>
+            <div class="sec-title text-red">Svuota Database</div>
+            <p class="text-muted" style="font-size:12px;margin-top:4px;">Elimina motori, sessioni e modelli personalizzati (i 38 modelli di serie restano intatti).</p>
+          </div>
+          <button class="btn btn-red-soft" id="btnResetDb">🗑 Svuota Database</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="nav-mobile" id="mobileNav">
+    <button class="nav-mob-btn active" data-tab="live"><span class="ico">⚡</span>Banco</button>
+    <button class="nav-mob-btn" data-tab="motors"><span class="ico">🗂</span>Motori</button>
+    <button class="nav-mob-btn" data-tab="compare"><span class="ico">📊</span>Confronto</button>
+    <button class="nav-mob-btn" data-tab="catalog"><span class="ico">📚</span>Catalogo</button>
+    <button class="nav-mob-btn" data-tab="export"><span class="ico">💾</span>Dati</button>
+  </nav>
+
+  <!-- MODAL: MOTORE -->
+  <div id="motorModal" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3 id="motorModalTitle" style="font-size:15px;">Nuovo Motore</h3>
+        <button class="modal-close" data-close="motorModal">&times;</button>
+      </div>
+      <form id="motorForm" class="stack" style="gap:10px;">
+        <input type="hidden" id="mId" />
+        <div class="grid-2">
+          <div><label class="lbl">Matricola / Codice *</label><input type="text" id="mCode" required placeholder="es. K21-01" class="mono-in" /></div>
+          <div><label class="lbl">Data Acquisto</label><input type="date" id="mDate" /></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <label class="lbl" style="margin:0;">Modello dal Catalogo *</label>
+            <button type="button" class="btn btn-sm btn-amber-soft" id="btnNewModelFromMotor" style="padding:2px 7px;">+ Nuovo modello</button>
+          </div>
+          <select id="mModelId" required></select>
+        </div>
+        <div>
+          <label class="lbl">Stato</label>
+          <select id="mStatus">
+            <option value="Da rodare">Da rodare</option>
+            <option value="In corso">In corso</option>
+            <option value="Rodato">Rodato</option>
+            <option value="Da verificare">Da verificare</option>
+            <option value="Scartato">Scartato</option>
+          </select>
+        </div>
+        <div><label class="lbl">Note / Telaio / Pignone</label><input type="text" id="mNotes" placeholder="es. Mosler AW 13z" /></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" class="btn" data-close="motorModal">Annulla</button>
+          <button type="submit" class="btn btn-amber">Salva Motore</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MODELLO CATALOGO -->
+  <div id="catalogModal" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3 id="catModalTitle" style="font-size:15px;">Nuovo Modello Catalogo</h3>
+        <button class="modal-close" data-close="catalogModal">&times;</button>
+      </div>
+      <form id="catalogForm" class="stack" style="gap:10px;">
+        <input type="hidden" id="cmId" />
+        <div class="grid-2">
+          <div><label class="lbl">Marca *</label><input type="text" id="cmBrand" required placeholder="es. Slot.it, Sideways" /></div>
+          <div>
+            <label class="lbl">Cassa *</label>
+            <select id="cmCan">
+              <option value="FK-180">FK-180 (Long-Can)</option>
+              <option value="FC-130">FC-130 (Short-Can)</option>
+              <option value="S-Can">S-Can</option>
+              <option value="Slim-Can">Slim-Can</option>
+              <option value="Altro">Altro</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="lbl">Nome Modello *</label><input type="text" id="cmName" required placeholder="es. V12/4 23K" /></div>
+        <div class="field-grid" style="grid-template-columns:repeat(3, 1fr);">
+          <div><label class="lbl">RPM Nom.</label><input type="text" inputmode="numeric" class="mono-in" id="cmRpm" placeholder="23000" /></div>
+          <div><label class="lbl">Volt Rif.</label><input type="text" inputmode="decimal" class="mono-in" id="cmVolt" value="12.0" /></div>
+          <div><label class="lbl">Coppia g·cm</label><input type="text" inputmode="numeric" class="mono-in" id="cmTorque" placeholder="170" /></div>
+        </div>
+        <div class="grid-2">
+          <div><label class="lbl">I Min attesa (A)</label><input type="text" inputmode="decimal" class="mono-in" id="cmIMin" placeholder="0.20" /></div>
+          <div><label class="lbl">I Max attesa (A)</label><input type="text" inputmode="decimal" class="mono-in" id="cmIMax" placeholder="0.34" /></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" class="btn" data-close="catalogModal">Annulla</button>
+          <button type="submit" class="btn btn-amber">Salva Modello</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DETTAGLIO SESSIONE & MODIFICA RAPIDA -->
+  <div id="sessionModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="smTitle" style="font-size:16px;">Dettaglio Sessione</h3>
+          <div id="smMeta" class="mono text-muted" style="font-size:11px;margin-top:2px;"></div>
+        </div>
+        <button class="modal-close" data-close="sessionModal">&times;</button>
+      </div>
+
+      <!-- Riepilogo Pre / Post / Delta -->
+      <div class="grid-3" id="smCards"></div>
+
+      <!-- Switch grafico se ci sono letture, oppure banner informativo se 0 letture -->
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+        <div id="smChartSwitch" class="pill-row"></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm btn-cyan-soft" id="btnToggleRetroForm">+ Aggiungi lettura retroattiva</button>
+          <button class="btn btn-sm btn-amber-soft" id="btnToggleEditSession">✎ Modifica Pre/Post</button>
+        </div>
+      </div>
+
+      <div id="smNoReadingsNote" class="banner banner-cyan hidden">
+        ℹ️ Nessuna lettura intermedia registrata durante il timer — visualizzato il riepilogo grafico <strong>Pre vs Post</strong>.
+      </div>
+
+      <!-- Form lettura retroattiva -->
+      <form id="retroReadingForm" class="card hidden" style="padding:12px;background:var(--card-alt);">
+        <div class="field-grid" style="margin-bottom:8px;">
+          <div><label class="lbl">Minuto</label><input type="text" inputmode="numeric" class="mono-in" id="rrMin" value="15" /></div>
+          <div><label class="lbl">Fase (1-4)</label><input type="text" inputmode="numeric" class="mono-in" id="rrPhase" value="2" /></div>
+          <div><label class="lbl">V Master</label><input type="text" inputmode="decimal" class="mono-in" id="rrV" value="4.2" /></div>
+          <div><label class="lbl">I Master (A)</label><input type="text" inputmode="decimal" class="mono-in" id="rrI" placeholder="0.360" /></div>
+          <div><label class="lbl">Back-EMF (V)</label><input type="text" inputmode="decimal" class="mono-in" id="rrEmf" placeholder="3.30" /></div>
+          <div><label class="lbl">RPM</label><input type="text" inputmode="numeric" class="mono-in" id="rrRpm" placeholder="6800" /></div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" id="btnCancelRetro">Chiudi</button>
+          <button type="submit" class="btn btn-sm btn-cyan">Aggiungi Lettura</button>
+        </div>
+      </form>
+
+      <!-- Form modifica rapida Pre/Post/Freno/Note -->
+      <form id="editSessionForm" class="card hidden" style="padding:12px;background:var(--card-alt);">
+        <div style="font-size:11px;font-weight:700;color:var(--amber);margin-bottom:8px;">Modifica Rapida Dati Sessione</div>
+        <div class="field-grid" style="margin-bottom:8px;">
+          <div><label class="lbl">Pre I (A)</label><input type="text" inputmode="decimal" class="mono-in" id="esPreI" /></div>
+          <div><label class="lbl">Pre RPM</label><input type="text" inputmode="numeric" class="mono-in" id="esPreRpm" /></div>
+          <div><label class="lbl">Pre Freno (g)</label><input type="text" inputmode="decimal" class="mono-in" id="esPreDf" /></div>
+          <div><label class="lbl">Post I (A)</label><input type="text" inputmode="decimal" class="mono-in" id="esPostI" /></div>
+          <div><label class="lbl">Post RPM</label><input type="text" inputmode="numeric" class="mono-in" id="esPostRpm" /></div>
+          <div><label class="lbl">Post Freno (g)</label><input type="text" inputmode="decimal" class="mono-in" id="esPostDf" /></div>
+          <div><label class="lbl">Post Back-EMF</label><input type="text" inputmode="decimal" class="mono-in" id="esPostEmf" /></div>
+          <div><label class="lbl">Post Scint. (0-3)</label><input type="text" inputmode="numeric" class="mono-in" id="esPostSpark" /></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="esNotes" placeholder="Note sessione" style="flex:1;" />
+          <button type="submit" class="btn btn-sm btn-green">Salva Modifiche</button>
+        </div>
+      </form>
+
+      <div class="chart-box">
+        <canvas id="sessionChartCanvas"></canvas>
+      </div>
+
+      <div id="smTableWrap" class="table-wrap" style="max-height:200px;overflow-y:auto;">
+        <table class="mono">
+          <thead>
+            <tr><th>Min</th><th>Fase</th><th>V M.</th><th class="text-amber">I M. (A)</th><th>EMF</th><th>RPM</th><th>T M/S</th><th>Nota</th></tr>
+          </thead>
+          <tbody id="smReadingsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFERMA -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <h3 id="confirmTitle" style="font-size:15px;">Conferma</h3>
+      <p id="confirmMsg" class="text-muted" style="font-size:13px;"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" id="confirmCancel">Annulla</button>
+        <button class="btn btn-red-soft" id="confirmOk">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CATALOGO DI SERIE (38 MODELLI: 16 NSR, 16 SCALEAUTO, 6 BRM/REVOSLOT)
+    // =========================================================================
+    const BUILTIN_CATALOG = [
+      // NSR — Long-Can FK-180 (10)
+      { id: "nsr-bk17",   marca: "NSR", nome: "Baby King 17K",        cassa: "FK-180", rpmNom: 17000, voltRef: 12, torque: 240, iMin: 0.18, iMax: 0.28, builtin: true },
+      { id: "nsr-k195",   marca: "NSR", nome: "King 19.5K Evo3",      cassa: "FK-180", rpmNom: 19500, voltRef: 12, torque: 310, iMin: 0.22, iMax: 0.34, builtin: true },
+      { id: "nsr-k21",    marca: "NSR", nome: "King 21K Evo3",        cassa: "FK-180", rpmNom: 21400, voltRef: 12, torque: 350, iMin: 0.25, iMax: 0.38, builtin: true },
+      { id: "nsr-k21o",   marca: "NSR", nome: "King 21K Evo3 Open",   cassa: "FK-180", rpmNom: 21400, voltRef: 12, torque: 350, iMin: 0.25, iMax: 0.38, builtin: true },
+      { id: "nsr-k25",    marca: "NSR", nome: "King 25K Evo3",        cassa: "FK-180", rpmNom: 25000, voltRef: 12, torque: 360, iMin: 0.35, iMax: 0.50, builtin: true },
+      { id: "nsr-k30",    marca: "NSR", nome: "King 30K Evo3",        cassa: "FK-180", rpmNom: 30000, voltRef: 12, torque: 365, iMin: 0.40, iMax: 0.58, builtin: true },
+      { id: "nsr-k35",    marca: "NSR", nome: "King 35K Evo3",        cassa: "FK-180", rpmNom: 35000, voltRef: 12, torque: 350, iMin: 0.45, iMax: 0.65, builtin: true },
+      { id: "nsr-k40",    marca: "NSR", nome: "King 40K Evo3",        cassa: "FK-180", rpmNom: 40000, voltRef: 12, torque: 380, iMin: 0.55, iMax: 0.78, builtin: true },
+      { id: "nsr-k46",    marca: "NSR", nome: "King 46K Evo3",        cassa: "FK-180", rpmNom: 46000, voltRef: 12, torque: 390, iMin: 0.60, iMax: 0.85, builtin: true },
+      { id: "nsr-k50",    marca: "NSR", nome: "King 50K Evo3",        cassa: "FK-180", rpmNom: 50000, voltRef: 12, torque: 420, iMin: 0.65, iMax: 0.95, builtin: true },
+      // NSR — Short-Can FC-130 (6)
+      { id: "nsr-sh20",   marca: "NSR", nome: "Shark 20K",            cassa: "FC-130", rpmNom: 20000, voltRef: 12, torque: 164, iMin: 0.18, iMax: 0.28, builtin: true },
+      { id: "nsr-sh215",  marca: "NSR", nome: "Shark 21.5K",          cassa: "FC-130", rpmNom: 21900, voltRef: 12, torque: 165, iMin: 0.20, iMax: 0.32, builtin: true },
+      { id: "nsr-sh25",   marca: "NSR", nome: "Shark 25K",            cassa: "FC-130", rpmNom: 25000, voltRef: 12, torque: 176, iMin: 0.25, iMax: 0.38, builtin: true },
+      { id: "nsr-sh30",   marca: "NSR", nome: "Shark 30K",            cassa: "FC-130", rpmNom: 30000, voltRef: 12, torque: 200, iMin: 0.30, iMax: 0.46, builtin: true },
+      { id: "nsr-sh40",   marca: "NSR", nome: "Shark 40K",            cassa: "FC-130", rpmNom: 40000, voltRef: 12, torque: 215, iMin: 0.40, iMax: 0.60, builtin: true },
+      { id: "nsr-sh46",   marca: "NSR", nome: "Shark 46K",            cassa: "FC-130", rpmNom: 46000, voltRef: 12, torque: 220, iMin: 0.48, iMax: 0.70, builtin: true },
+
+      // Scaleauto — Long-Can FK-180 (8)
+      { id: "sc-0011b",   marca: "Scaleauto", nome: "SC-0011B Long Can 20K",   cassa: "FK-180", rpmNom: 20000, voltRef: 12, torque: 320, iMin: 0.22, iMax: 0.35, builtin: true },
+      { id: "sc-0026",    marca: "Scaleauto", nome: "SC-0026 Sprinter 22.5K",  cassa: "FK-180", rpmNom: 22500, voltRef: 12, torque: 340, iMin: 0.26, iMax: 0.40, builtin: true },
+      { id: "sc-0027",    marca: "Scaleauto", nome: "SC-0027 Endurance 20K",   cassa: "FK-180", rpmNom: 20000, voltRef: 12, torque: 320, iMin: 0.22, iMax: 0.35, builtin: true },
+      { id: "sc-0028b",   marca: "Scaleauto", nome: "SC-0028B Sprinter-2 21.5K", cassa: "FK-180", rpmNom: 21500, voltRef: 12, torque: 350, iMin: 0.25, iMax: 0.38, builtin: true },
+      { id: "sc-0029",    marca: "Scaleauto", nome: "SC-0029 Tech-1 25K",      cassa: "FK-180", rpmNom: 25000, voltRef: 12, torque: 370, iMin: 0.34, iMax: 0.50, builtin: true },
+      { id: "sc-0030",    marca: "Scaleauto", nome: "SC-0030 Sprinter Junior 18K", cassa: "FK-180", rpmNom: 18000, voltRef: 12, torque: 260, iMin: 0.18, iMax: 0.30, builtin: true },
+      { id: "sc-0035",    marca: "Scaleauto", nome: "SC-0035 Pro-2 27.5K",     cassa: "FK-180", rpmNom: 27500, voltRef: 12, torque: 380, iMin: 0.38, iMax: 0.55, builtin: true },
+      { id: "sc-0036",    marca: "Scaleauto", nome: "SC-0036 Pro-3 30K",       cassa: "FK-180", rpmNom: 30000, voltRef: 12, torque: 400, iMin: 0.42, iMax: 0.62, builtin: true },
+      // Scaleauto — Short-Can FC-130 (3)
+      { id: "sc-0008b",   marca: "Scaleauto", nome: "SC-0008B 20K",            cassa: "FC-130", rpmNom: 20000, voltRef: 12, torque: 160, iMin: 0.18, iMax: 0.28, builtin: true },
+      { id: "sc-0025b",   marca: "Scaleauto", nome: "SC-0025B 21.5K",          cassa: "FC-130", rpmNom: 21500, voltRef: 12, torque: 175, iMin: 0.20, iMax: 0.32, builtin: true },
+      { id: "sc-0034",    marca: "Scaleauto", nome: "SC-0034 25K",             cassa: "FC-130", rpmNom: 25000, voltRef: 12, torque: 190, iMin: 0.26, iMax: 0.40, builtin: true },
+      // Scaleauto — S-Can (3)
+      { id: "sc-0018",    marca: "Scaleauto", nome: "SC-0018 18K",             cassa: "S-Can",  rpmNom: 18000, voltRef: 12, torque: 150, iMin: 0.16, iMax: 0.26, builtin: true },
+      { id: "sc-0020",    marca: "Scaleauto", nome: "SC-0020 20K",             cassa: "S-Can",  rpmNom: 20000, voltRef: 12, torque: 165, iMin: 0.18, iMax: 0.28, builtin: true },
+      { id: "sc-0022",    marca: "Scaleauto", nome: "SC-0022 22K",             cassa: "S-Can",  rpmNom: 22000, voltRef: 12, torque: 175, iMin: 0.20, iMax: 0.32, builtin: true },
+      // Scaleauto — Slim-Can (2)
+      { id: "sc-0015",    marca: "Scaleauto", nome: "SC-0015 Slim 18K",        cassa: "Slim-Can", rpmNom: 18000, voltRef: 12, torque: 110, iMin: 0.14, iMax: 0.24, builtin: true },
+      { id: "sc-0016",    marca: "Scaleauto", nome: "SC-0016 Slim 22K",        cassa: "Slim-Can", rpmNom: 22000, voltRef: 12, torque: 125, iMin: 0.18, iMax: 0.28, builtin: true },
+
+      // BRM / Revoslot — Short-Can FC-130 (3)
+      { id: "brm-blue19", marca: "BRM / Revoslot", nome: "BRM Blue 19K",       cassa: "FC-130", rpmNom: 19000, voltRef: 12, torque: 155, iMin: 0.18, iMax: 0.28, builtin: true },
+      { id: "rs-021",     marca: "BRM / Revoslot", nome: "Revoslot RS-021 21K",cassa: "FC-130", rpmNom: 21000, voltRef: 12, torque: 200, iMin: 0.22, iMax: 0.34, builtin: true },
+      { id: "rs-033",     marca: "BRM / Revoslot", nome: "Revoslot RS-033 33K",cassa: "FC-130", rpmNom: 33000, voltRef: 12, torque: 220, iMin: 0.35, iMax: 0.52, builtin: true },
+      // BRM / Revoslot — Long-Can FK-180 (3)
+      { id: "brm-trs20",  marca: "BRM / Revoslot", nome: "BRM T-RS 20K Evo",   cassa: "FK-180", rpmNom: 20000, voltRef: 12, torque: 310, iMin: 0.22, iMax: 0.35, builtin: true },
+      { id: "brm-trs25",  marca: "BRM / Revoslot", nome: "BRM T-RS 25K",       cassa: "FK-180", rpmNom: 25000, voltRef: 12, torque: 360, iMin: 0.34, iMax: 0.50, builtin: true },
+      { id: "brm-trs30",  marca: "BRM / Revoslot", nome: "BRM T-RS 30K",       cassa: "FK-180", rpmNom: 30000, voltRef: 12, torque: 380, iMin: 0.40, iMax: 0.58, builtin: true }
+    ];
+
+    const PHASES = [
+      { id: 1, short: "F1 Sgrosso",      title: "Fase 1: Sgrosso spazzole",     target: "2.5-3.0 V Master | 3500-5000 RPM", defaultMin: 15, defaultV: 2.8 },
+      { id: 2, short: "F2 Assestamento", title: "Fase 2: Assestamento",         target: "4.0-4.5 V Master | 6000-8000 RPM", defaultMin: 25, defaultV: 4.2 },
+      { id: 3, short: "F3 Finitura",     title: "Fase 3: Finitura (opzionale)", target: "5.0-5.5 V Master | 8500-9500 RPM", defaultMin: 10, defaultV: 5.2 },
+      { id: 4, short: "F4 Patina",       title: "Fase 4: Patina elettrica",     target: "2.5-3.0 V su Slave libero | 3500-5000 RPM", defaultMin: 4, defaultV: 2.8 }
+    ];
+
+    const PALETTE = ["#22d3ee", "#f59e0b", "#10b981", "#f472b6", "#a78bfa", "#fb7185", "#38bdf8", "#facc15"];
+    const DB_KEY = "slotbench_db_v12";
+
+    // =========================================================================
+    // 2. STATO & PERSISTENZA (con migrazione v1/v2)
+    // =========================================================================
+    let db = { version: "1.2", customModels: [], motors: [], sessions: [] };
+    let storageAvailable = true;
+    let activeTab = "live";
+    let slaveDir = "CW";
+    let activePhaseIdx = 0;
+    let phaseDurations = PHASES.map(p => p.defaultMin);
+    let timerRunning = false;
+    let timerInt = null;
+    let phaseSec = 0;
+    let totalSec = 0;
+    let liveReadings = [];
+    let cmpSortCol = "rpmPerA";
+    let cmpSortAsc = false;
+    let currentModalSessionId = null;
+    let currentModalChartMode = "curve";
+    let returnToMotorModal = false;
+    let confirmAction = null;
+
+    // Istanze Chart.js
+    let liveChart = null;
+    let scatterChart = null;
+    let barChart = null;
+    let sessionChart = null;
+
+    function parseNum(v) {
+      if (v === null || v === undefined) return null;
+      const s = String(v).trim().replace(",", ".");
+      if (s === "") return null;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function fmtNum(v, dec = 3, unit = "") {
+      if (v === null || v === undefined || Number.isNaN(v)) return "—";
+      return Number(v).toFixed(dec) + (unit ? " " + unit : "");
+    }
+
+    function fmtInt(v, unit = "") {
+      if (v === null || v === undefined || Number.isNaN(v)) return "—";
+      return Math.round(Number(v)) + (unit ? " " + unit : "");
+    }
+
+    function uid(p = "id") {
+      return p + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+    }
+
+    function setStorageBadge(ok) {
+      storageAvailable = ok;
+      const b = document.getElementById("storageBadge");
+      const t = document.getElementById("storageText");
+      b.className = "storage-badge " + (ok ? "storage-ok" : "storage-warn");
+      t.textContent = ok ? "Salvato in Locale" : "Memoria Sessione — Esporta JSON";
+    }
+
+    function normalizeImportedData(raw) {
+      const out = { version: "1.2", customModels: [], motors: [], sessions: [] };
+      if (!raw || typeof raw !== "object") return out;
+      if (Array.isArray(raw.customModels)) {
+        out.customModels = raw.customModels.map(cm => ({
+          id: cm.id || uid("cm"),
+          marca: cm.marca || cm.brand || "Altro",
+          nome: cm.nome || cm.name || "Modello Custom",
+          cassa: cm.cassa || cm.can || "FK-180",
+          rpmNom: parseNum(cm.rpmNom ?? cm.rpm),
+          voltRef: parseNum(cm.voltRef ?? cm.refV) ?? 12,
+          torque: parseNum(cm.torque),
+          iMin: parseNum(cm.iMin ?? cm.minI),
+          iMax: parseNum(cm.iMax ?? cm.maxI),
+          builtin: false
+        }));
+      }
+      if (Array.isArray(raw.motors)) {
+        out.motors = raw.motors.map(m => ({
+          id: m.id || uid("m"),
+          code: m.code || "MOT",
+          modelId: m.modelId || m.catalogId || "nsr-k21",
+          purchaseDate: m.purchaseDate || "",
+          status: m.status || "Da rodare",
+          notes: m.notes || "",
+          // Compatibilita' campi flat v1/v2
+          currentA: parseNum(m.currentA),
+          rpm: parseNum(m.rpm),
+          emfV: parseNum(m.emfV),
+          downforceG: parseNum(m.downforceG),
+          spark: parseNum(m.spark)
+        }));
+      }
+      if (Array.isArray(raw.sessions)) {
+        out.sessions = raw.sessions.map(s => ({
+          id: s.id || uid("s"),
+          motorId: s.motorId,
+          motorCode: s.motorCode || "",
+          masterName: s.masterName || "NSR King 21K Master",
+          chassis: s.chassis || "Anglewinder",
+          slaveDir: s.slaveDir || s.slaveDirection || "CW",
+          timestamp: s.timestamp || Date.now(),
+          pre: s.pre || {},
+          post: s.post || {},
+          notes: s.notes || "",
+          readings: Array.isArray(s.readings) ? s.readings : []
+        }));
+      }
+      return out;
+    }
+
+    function loadDB() {
+      try {
+        const testKey = "__sb_test__";
+        localStorage.setItem(testKey, "1");
+        localStorage.removeItem(testKey);
+        setStorageBadge(true);
+
+        let rawStr = localStorage.getItem(DB_KEY);
+        if (!rawStr) {
+          // Migrazione automatica da v1/v2
+          rawStr = localStorage.getItem("slotbench_data_v2") || localStorage.getItem("slotbench_data_v1") || localStorage.getItem("slotbench_v1");
+          if (rawStr) {
+            db = normalizeImportedData(JSON.parse(rawStr));
+            saveDB();
+            return;
+          }
+        }
+        if (rawStr) db = normalizeImportedData(JSON.parse(rawStr));
+      } catch (e) {
+        setStorageBadge(false);
+      }
+    }
+
+    function saveDB() {
+      if (!storageAvailable) return;
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        setStorageBadge(true);
+      } catch (e) {
+        setStorageBadge(false);
+      }
+    }
+
+    function getAllModels() { return [...BUILTIN_CATALOG, ...db.customModels]; }
+    function getModel(id) { return getAllModels().find(x => x.id === id) || null; }
+    function getBrands() { return [...new Set(getAllModels().map(m => m.marca))].sort((a,b) => a.localeCompare(b)); }
+
+    // Calcola metriche consolidate per un motore (dalla sessione piu' recente o campi flat)
+    function getMotorSummary(motor) {
+      const mSessions = db.sessions
+        .filter(s => s.motorId === motor.id)
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      const latest = mSessions[0] || null;
+      const model = getModel(motor.modelId);
+
+      const post = latest?.post || {};
+      const pre = latest?.pre || {};
+
+      const hasPost = post.i != null || post.rpm != null || post.emf != null || post.df != null;
+      const hasPre = pre.i != null || pre.rpm != null || pre.emf != null || pre.df != null;
+
+      let source = "Nessuno";
+      let currentA = null, rpm = null, emfV = null, downforceG = null, spark = null;
+
+      if (hasPost) {
+        source = "Post";
+        currentA = parseNum(post.i);
+        rpm = parseNum(post.rpm);
+        emfV = parseNum(post.emf);
+        downforceG = parseNum(post.df);
+        spark = parseNum(post.spark);
+      } else if (hasPre) {
+        source = "Pre";
+        currentA = parseNum(pre.i);
+        rpm = parseNum(pre.rpm);
+        emfV = parseNum(pre.emf);
+        downforceG = parseNum(pre.df);
+        spark = parseNum(pre.spark);
+      } else if (motor.currentA != null || motor.rpm != null || motor.downforceG != null) {
+        source = "Scheda";
+        currentA = parseNum(motor.currentA);
+        rpm = parseNum(motor.rpm);
+        emfV = parseNum(motor.emfV);
+        downforceG = parseNum(motor.downforceG);
+        spark = parseNum(motor.spark);
+      }
+
+      const preI = parseNum(pre.i);
+      const postI = parseNum(post.i);
+      const preRpm = parseNum(pre.rpm);
+      const postRpm = parseNum(post.rpm);
+
+      const rpmPerA = (rpm != null && currentA != null && currentA > 0) ? (rpm / currentA) : null;
+      const deltaIPct = (preI != null && postI != null && preI > 0) ? ((postI - preI) / preI) * 100 : null;
+      const deltaRpmPct = (preRpm != null && postRpm != null && preRpm > 0) ? ((postRpm - preRpm) / preRpm) * 100 : null;
+
+      return {
+        motor, model, latest, sessionCount: mSessions.length,
+        source, currentA, rpm, emfV, downforceG, spark,
+        rpmPerA, deltaIPct, deltaRpmPct, preI, postI, preRpm, postRpm
+      };
+    }
+
+    // =========================================================================
+    // 3. UI HELPERS (Toast, Confirm, Audio, Tabs)
+    // =========================================================================
+    function showToast(msg, type = "info") {
+      const el = document.getElementById("toast");
+      const colors = {
+        info: "border-color:rgba(34,211,238,0.5);color:#a5f3fc;",
+        success: "border-color:rgba(16,185,129,0.5);color:#a7f3d0;",
+        warn: "border-color:rgba(245,158,11,0.5);color:#fde68a;",
+        error: "border-color:rgba(239,68,68,0.5);color:#fecaca;"
+      };
+      el.setAttribute("style", colors[type] || colors.info);
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 3400);
+    }
+
+    function openConfirm(title, msg, onOk) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmMsg").textContent = msg;
+      confirmAction = onOk;
+      document.getElementById("confirmModal").classList.remove("hidden");
+    }
+
+    function playBeep(freq = 880, dur = 0.16, count = 1) {
+      if (!document.getElementById("toggleAudio").checked) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        for (let i = 0; i < count; i++) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.24);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.24 + dur);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.24);
+          osc.stop(ctx.currentTime + i * 0.24 + dur);
+        }
+      } catch (_) {}
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
+      document.getElementById("view-" + tab).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn, .nav-mob-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+
+      // FIX CRITICO: renderizza i grafici SOLO dopo che il tab e' visibile
+      requestAnimationFrame(() => {
+        if (tab === "live") renderLiveChart();
+        if (tab === "compare") renderCompare();
+        if (tab === "catalog") renderCatalog();
+        if (tab === "motors") renderMotors();
+      });
+    }
+
+    // =========================================================================
+    // 4. BANCO LIVE: ROTAZIONE, TIMER, LETTURE, DIAGNOSTICA, GRAFICO
+    // =========================================================================
+    function updateRotationUI() {
+      const mCCW = (slaveDir === "CW");
+      document.getElementById("btnSlaveCW").classList.toggle("active", slaveDir === "CW");
+      document.getElementById("btnSlaveCCW").classList.toggle("active", slaveDir === "CCW");
+      document.getElementById("masterDirBig").textContent = mCCW ? "ANTIORARIO (CCW) ↺" : "ORARIO (CW) ↻";
+      document.getElementById("svgMasterDir").textContent = mCCW ? "CCW ↺" : "CW ↻";
+      document.getElementById("svgSlaveDir").textContent = slaveDir === "CW" ? "CW ↻" : "CCW ↺";
+    }
+
+    function updateChecklist() {
+      const boxes = document.querySelectorAll(".precheck");
+      const n = Array.from(boxes).filter(x => x.checked).length;
+      const b = document.getElementById("checklistBadge");
+      b.textContent = `${n}/4`;
+      b.className = "badge mono " + (n === 4 ? "badge-green" : "badge-gray");
+    }
+
+    function renderPhases() {
+      const el = document.getElementById("phaseTabs");
+      el.innerHTML = PHASES.map((p, i) => `
+        <button type="button" class="phase-btn ${i === activePhaseIdx ? "active" : ""}" data-p="${i}">${p.short}</button>
+      `).join("");
+      el.querySelectorAll(".phase-btn").forEach(b => b.addEventListener("click", () => selectPhase(Number(b.dataset.p))));
+
+      const p = PHASES[activePhaseIdx];
+      document.getElementById("phaseTitle").textContent = p.title;
+      document.getElementById("phaseTarget").textContent = p.target;
+      document.getElementById("phaseDurInput").value = phaseDurations[activePhaseIdx];
+      document.getElementById("rdVMaster").value = p.defaultV.toFixed(1);
+      updateTimerDisplay();
+      updateDiagnostics();
+    }
+
+    function selectPhase(idx) {
+      if (idx < 0 || idx >= PHASES.length) return;
+      stopTimer();
+      activePhaseIdx = idx;
+      phaseSec = 0;
+      renderPhases();
+    }
+
+    function updateTimerDisplay() {
+      const rem = Math.max(0, phaseDurations[activePhaseIdx] * 60 - phaseSec);
+      const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+      const ss = String(rem % 60).padStart(2, "0");
+      document.getElementById("timerDisplay").textContent = `${mm}:${ss}`;
+      const tm = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const ts = String(totalSec % 60).padStart(2, "0");
+      document.getElementById("timerTotalDisplay").textContent = `Sessione: ${tm}:${ts}`;
+    }
+
+    function startTimer() {
+      if (timerRunning) return;
+      timerRunning = true;
+      const btn = document.getElementById("btnTimerToggle");
+      btn.textContent = "⏸ Pausa";
+      btn.className = "btn btn-amber";
+      timerInt = setInterval(() => {
+        phaseSec++; totalSec++;
+        updateTimerDisplay();
+        if (phaseSec > 0 && phaseSec % 300 === 0) {
+          playBeep(740, 0.15, 2);
+          showToast("Promemoria 5 min: registra una lettura telemetrica!", "warn");
+        }
+        if (phaseSec >= phaseDurations[activePhaseIdx] * 60) {
+          stopTimer();
+          playBeep(1046, 0.22, 3);
+          showToast(`Completata ${PHASES[activePhaseIdx].title}!`, "success");
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      timerRunning = false;
+      clearInterval(timerInt);
+      const btn = document.getElementById("btnTimerToggle");
+      btn.textContent = "▶ Avvia";
+      btn.className = "btn btn-green";
+    }
+
+    function renderLiveReadings() {
+      const tb = document.getElementById("readingsTableBody");
+      if (liveReadings.length === 0) {
+        tb.innerHTML = `<tr><td colspan="7" class="text-dim" style="text-align:center;font-family:var(--font-sans);">Nessuna lettura registrata</td></tr>`;
+      } else {
+        tb.innerHTML = liveReadings.map((r, i) => `
+          <tr>
+            <td>${r.minute}'</td>
+            <td class="text-cyan">F${r.phase}</td>
+            <td class="text-amber" style="font-weight:700;">${fmtNum(r.iMaster, 3)}</td>
+            <td>${fmtNum(r.emf, 2)}</td>
+            <td>${fmtInt(r.rpm)}</td>
+            <td class="text-muted">${r.tMaster ?? "—"}/${r.tSlave ?? "—"}</td>
+            <td><button type="button" class="btn btn-sm btn-red-soft" data-del-rd="${i}" style="padding:2px 6px;">✕</button></td>
+          </tr>
+        `).join("");
+        tb.querySelectorAll("[data-del-rd]").forEach(b => b.addEventListener("click", () => {
+          liveReadings.splice(Number(b.dataset.delRd), 1);
+          renderLiveReadings();
+        }));
+      }
+      updateDiagnostics();
+      if (activeTab === "live") requestAnimationFrame(renderLiveChart);
+    }
+
+    function updateDiagnostics() {
+      const pNum = activePhaseIdx + 1;
+      const pRds = liveReadings.filter(r => r.phase === pNum);
+      document.getElementById("diagCount").textContent = pRds.length;
+      const withI = pRds.filter(r => r.iMaster != null);
+      const dropEl = document.getElementById("diagDrop");
+      const alerts = [];
+
+      if (withI.length >= 2) {
+        const firstI = withI[0].iMaster;
+        const lastI = withI[withI.length - 1].iMaster;
+        const pct = ((lastI - firstI) / firstI) * 100;
+        dropEl.textContent = `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
+        dropEl.className = "kpi-val mono " + (pct <= 0 ? "text-green" : "text-red");
+
+        const minI = Math.min(...withI.map(x => x.iMaster));
+        if (lastI - minI > 0.02) {
+          alerts.push({ cls: "banner-red", txt: `Risalita corrente (+${((lastI - minI)*1000).toFixed(0)} mA): possibile bronzina asciutta o disallineamento!` });
+        }
+
+        if (withI.length >= 3) {
+          const last3 = withI.slice(-3);
+          const span = Math.max(...last3.map(x => x.iMaster)) - Math.min(...last3.map(x => x.iMaster));
+          const dt = last3[last3.length - 1].minute - last3[0].minute;
+          if (span <= 0.015 && dt >= 10) {
+            alerts.push({ cls: "banner-green", txt: "Plateau raggiunto (variazione ≤ 0.015 A su ≥ 10 min): puoi passare alla fase successiva." });
+          }
+        }
+      } else {
+        dropEl.textContent = "--";
+        dropEl.className = "kpi-val mono";
+      }
+
+      const last = liveReadings[liveReadings.length - 1];
+      if (last) {
+        if ((last.tMaster != null && last.tMaster > 48) || (last.tSlave != null && last.tSlave > 40)) {
+          alerts.push({ cls: "banner-red", txt: "Allarme Temperatura (>48°C Master o >40°C Slave): ferma il banco per proteggere i magneti." });
+        }
+        if (last.rpm != null && last.rpm > 10000) {
+          alerts.push({ cls: "banner-amber", txt: "Allarme RPM (>10000 RPM): limite sicurezza per il tubo in silicone." });
+        }
+      }
+
+      const box = document.getElementById("diagAlerts");
+      box.innerHTML = alerts.length === 0
+        ? `<div class="banner" style="background:var(--card-alt);border-color:var(--border);color:var(--muted);">Nessuna anomalia. Registra letture periodiche per il rilevamento plateau.</div>`
+        : alerts.map(a => `<div class="banner ${a.cls}">${a.txt}</div>`).join("");
+    }
+
+    function renderLiveChart() {
+      if (typeof Chart === "undefined") return;
+      const canvas = document.getElementById("liveChartCanvas");
+      if (!canvas || canvas.offsetParent === null) return;
+      if (liveChart) { liveChart.destroy(); liveChart = null; }
+
+      const y2 = document.getElementById("liveY2Select").value;
+      const labels = liveReadings.map(r => `${r.minute}' (F${r.phase})`);
+      const datasets = [{
+        label: "I Master (A)",
+        data: liveReadings.map(r => r.iMaster),
+        borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,0.15)",
+        yAxisID: "y", tension: 0.25, spanGaps: true, pointRadius: 4
+      }];
+
+      let y2Title = "Back-EMF (V)";
+      if (y2 === "emf") {
+        datasets.push({ label: "Back-EMF Slave (V)", data: liveReadings.map(r => r.emf), borderColor: "#22d3ee", yAxisID: "y1", tension: 0.25, spanGaps: true, pointRadius: 4 });
+      } else if (y2 === "rpm") {
+        y2Title = "RPM";
+        datasets.push({ label: "RPM", data: liveReadings.map(r => r.rpm), borderColor: "#10b981", yAxisID: "y1", tension: 0.25, spanGaps: true, pointRadius: 4 });
+      } else {
+        y2Title = "Temp (°C)";
+        datasets.push({ label: "Temp Master (°C)", data: liveReadings.map(r => r.tMaster), borderColor: "#ef4444", yAxisID: "y1", tension: 0.25, spanGaps: true, pointRadius: 4 });
+        datasets.push({ label: "Temp Slave (°C)", data: liveReadings.map(r => r.tSlave), borderColor: "#a78bfa", yAxisID: "y1", tension: 0.25, spanGaps: true, pointRadius: 4 });
+      }
+
+      liveChart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "#1e293b" } },
+            y: { position: "left", title: { display: true, text: "I Master (A)", color: "#f59e0b", font: { size: 10 } }, ticks: { color: "#f59e0b", callback: v => Number(v).toFixed(3) }, grid: { color: "#1e293b" } },
+            y1: { position: "right", title: { display: true, text: y2Title, color: "#22d3ee", font: { size: 10 } }, ticks: { color: "#22d3ee" }, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+    }
+
+    function updateLiveDelta() {
+      const preI = parseNum(document.getElementById("preI").value);
+      const postI = parseNum(document.getElementById("postI").value);
+      const preR = parseNum(document.getElementById("preRpm").value);
+      const postR = parseNum(document.getElementById("postRpm").value);
+      const preS = parseNum(document.getElementById("preSpark").value);
+      const postS = parseNum(document.getElementById("postSpark").value);
+
+      const dI = document.getElementById("deltaI");
+      if (preI != null && postI != null && preI > 0) {
+        const pct = ((postI - preI) / preI) * 100;
+        dI.textContent = `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
+        dI.className = "kpi-val mono " + (pct <= 0 ? "text-green" : "text-red");
+      } else { dI.textContent = "--"; dI.className = "kpi-val mono"; }
+
+      const dR = document.getElementById("deltaRpm");
+      if (preR != null && postR != null) {
+        const diff = postR - preR;
+        dR.textContent = `${diff > 0 ? "+" : ""}${Math.round(diff)}`;
+        dR.className = "kpi-val mono " + (diff >= 0 ? "text-green" : "text-amber");
+      } else { dR.textContent = "--"; dR.className = "kpi-val mono"; }
+
+      const dS = document.getElementById("deltaSpark");
+      if (preS != null && postS != null) {
+        dS.textContent = `${preS} → ${postS}`;
+        dS.className = "kpi-val mono " + (postS <= preS ? "text-green" : "text-red");
+      } else { dS.textContent = "--"; dS.className = "kpi-val mono"; }
+
+      const dRng = document.getElementById("deltaRange");
+      const m = db.motors.find(x => x.id === document.getElementById("liveMotorSelect").value);
+      const cm = m ? getModel(m.modelId) : null;
+      if (cm && cm.iMin != null && cm.iMax != null && postI != null) {
+        if (postI <= cm.iMax) {
+          dRng.textContent = `OK (${cm.iMin.toFixed(2)}-${cm.iMax.toFixed(2)}A)`;
+          dRng.className = "kpi-val mono text-green";
+        } else {
+          dRng.textContent = `ALTA (>${cm.iMax.toFixed(2)}A)`;
+          dRng.className = "kpi-val mono text-red";
+        }
+      } else { dRng.textContent = "--"; dRng.className = "kpi-val mono text-muted"; }
+    }
+
+    // =========================================================================
+    // 5. DROPDOWN, CONTATORI, MOTORI & STORICO
+    // =========================================================================
+    function updateCounters() {
+      document.getElementById("cntMotors").textContent = db.motors.length;
+      const includePre = document.getElementById("cmpIncludePre").checked;
+      const cmpCnt = db.motors.map(getMotorSummary).filter(s => s.source === "Post" || s.source === "Scheda" || (includePre && s.source === "Pre")).length;
+      document.getElementById("cntCompare").textContent = cmpCnt;
+      document.getElementById("cntCatalog").textContent = getAllModels().length;
+    }
+
+    function populateDropdowns() {
+      const models = getAllModels();
+      const brands = getBrands();
+
+      // Modal motore optgroup
+      const mSel = document.getElementById("mModelId");
+      const prevM = mSel.value;
+      mSel.innerHTML = brands.map(b => {
+        const list = models.filter(x => x.marca === b);
+        return `<optgroup label="${b}">${list.map(x => `<option value="${x.id}">${x.nome} (${x.cassa})</option>`).join("")}</optgroup>`;
+      }).join("");
+      if (models.some(x => x.id === prevM)) mSel.value = prevM;
+
+      // Brand filters
+      const bOpts = `<option value="">Tutte le marche</option>` + brands.map(b => `<option value="${b}">${b}</option>`).join("");
+      ["motorFilterBrand", "cmpFilterBrand", "catFilterBrand"].forEach(id => {
+        const el = document.getElementById(id);
+        const p = el.value;
+        el.innerHTML = bOpts + (id === "catFilterBrand" ? `<option value="__custom__">Solo Personalizzati</option>` : "");
+        if (p) el.value = p;
+      });
+
+      // Model filters
+      const modOpts = `<option value="">Tutti i modelli</option>` + models.map(x => `<option value="${x.id}">${x.marca} · ${x.nome}</option>`).join("");
+      ["motorFilterModel", "cmpFilterModel"].forEach(id => {
+        const el = document.getElementById(id);
+        const p = el.value;
+        el.innerHTML = modOpts;
+        if (p) el.value = p;
+      });
+
+      // Live motor select
+      const lSel = document.getElementById("liveMotorSelect");
+      const pL = lSel.value;
+      lSel.innerHTML = `<option value="">-- Seleziona o crea motore --</option>` + db.motors.map(m => {
+        const cm = getModel(m.modelId);
+        return `<option value="${m.id}">${m.code} — ${cm ? cm.marca + " " + cm.nome : "Modello"} (${m.status})</option>`;
+      }).join("");
+      if (db.motors.some(m => m.id === pL)) lSel.value = pL;
+      updateLiveModelSpecs();
+    }
+
+    function updateLiveModelSpecs() {
+      const m = db.motors.find(x => x.id === document.getElementById("liveMotorSelect").value);
+      const box = document.getElementById("liveModelSpecs");
+      const ban = document.getElementById("spacerBanner");
+      if (!m) {
+        box.textContent = "Seleziona o crea un motore";
+        ban.classList.add("hidden");
+      } else {
+        const cm = getModel(m.modelId);
+        if (cm) {
+          box.innerHTML = `<span class="text-amber">${cm.marca}</span> ${cm.nome} · <span class="text-cyan">${cm.cassa}</span> · ${cm.rpmNom || "—"} RPM@${cm.voltRef || 12}V · ${cm.torque || "—"} g·cm · I: ${cm.iMin ?? "—"}-${cm.iMax ?? "—"}A`;
+          if (cm.cassa === "FC-130" || cm.cassa === "S-Can") {
+            document.getElementById("spacerCanText").textContent = cm.cassa;
+            ban.classList.remove("hidden");
+          } else {
+            ban.classList.add("hidden");
+          }
+        }
+      }
+      updateLiveDelta();
+    }
+
+    function renderMotors() {
+      const q = document.getElementById("motorSearch").value.toLowerCase().trim();
+      const fB = document.getElementById("motorFilterBrand").value;
+      const fM = document.getElementById("motorFilterModel").value;
+      const fS = document.getElementById("motorFilterStatus").value;
+
+      const list = db.motors.map(getMotorSummary).filter(s => {
+        if (fB && s.model?.marca !== fB) return false;
+        if (fM && s.motor.modelId !== fM) return false;
+        if (fS && s.motor.status !== fS) return false;
+        if (q) {
+          const hay = `${s.motor.code} ${s.motor.notes} ${s.model?.marca || ""} ${s.model?.nome || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById("motorsList");
+      if (list.length === 0) {
+        container.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:32px;">Nessun motore trovato. Clicca <strong>+ Nuovo Motore</strong> o carica i dati demo in <strong>Export & Dati</strong>.</div>`;
+        return;
+      }
+
+      const stBadge = { "Rodato": "badge-green", "In corso": "badge-amber", "Da verificare": "badge-amber", "Scartato": "badge-red", "Da rodare": "badge-gray" };
+
+      container.innerHTML = list.map(s => `
+        <div class="card stack" style="gap:10px;justify-content:space-between;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="mono" style="font-size:15px;font-weight:700;">${s.motor.code}</span>
+                  <span class="badge ${stBadge[s.motor.status] || "badge-gray"}">${s.motor.status}</span>
+                </div>
+                <div class="text-muted" style="font-size:12px;margin-top:2px;">${s.model ? `${s.model.marca} · ${s.model.nome} (${s.model.cassa})` : "Modello"}</div>
+              </div>
+              <span class="badge badge-cyan mono">${s.sessionCount} sess.</span>
+            </div>
+
+            <div class="kpi-grid" style="margin-top:10px;">
+              <div class="kpi"><div class="kpi-lbl">I Vuoto</div><div class="kpi-val mono text-amber">${fmtNum(s.currentA, 3, "A")}</div></div>
+              <div class="kpi"><div class="kpi-lbl">RPM</div><div class="kpi-val mono text-cyan">${fmtInt(s.rpm)}</div></div>
+              <div class="kpi"><div class="kpi-lbl">RPM/A</div><div class="kpi-val mono text-green">${fmtInt(s.rpmPerA)}</div></div>
+              <div class="kpi"><div class="kpi-lbl">Freno</div><div class="kpi-val mono">${fmtInt(s.downforceG, "g")}</div></div>
+              <div class="kpi"><div class="kpi-lbl">Δ Rod.</div><div class="kpi-val mono ${s.deltaIPct != null && s.deltaIPct <= 0 ? "text-green" : ""}">${s.deltaIPct != null ? s.deltaIPct.toFixed(1) + "%" : "—"}</div></div>
+            </div>
+            ${s.motor.notes ? `<div class="text-muted" style="font-size:11px;margin-top:8px;font-style:italic;">"${s.motor.notes}"</div>` : ""}
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--border);padding-top:10px;">
+            <button class="btn btn-sm btn-cyan-soft" data-act="bench" data-id="${s.motor.id}">⚡ Carica sul Banco</button>
+            <button class="btn btn-sm" data-act="detail" data-id="${s.motor.id}">📈 Storico / Dettaglio</button>
+            <button class="btn btn-sm" data-act="edit" data-id="${s.motor.id}">✎ Modifica</button>
+            <button class="btn btn-sm btn-red-soft" data-act="del" data-id="${s.motor.id}" style="margin-left:auto;">✕</button>
+          </div>
+        </div>
+      `).join("");
+
+      container.querySelectorAll("[data-act]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.id;
+          const act = btn.dataset.act;
+          const m = db.motors.find(x => x.id === id);
+          if (act === "bench") {
+            document.getElementById("liveMotorSelect").value = id;
+            updateLiveModelSpecs();
+            switchTab("live");
+          } else if (act === "detail") {
+            const sess = db.sessions.find(s => s.motorId === id);
+            if (!sess) { showToast("Nessuna sessione registrata per questo motore", "warn"); return; }
+            openSessionModal(sess.id);
+          } else if (act === "edit") {
+            openMotorModal(m);
+          } else if (act === "del") {
+            openConfirm("Elimina Motore", `Eliminare definitivamente ${m.code} e le sue sessioni?`, () => {
+              db.motors = db.motors.filter(x => x.id !== id);
+              db.sessions = db.sessions.filter(s => s.motorId !== id);
+              saveDB(); renderAll();
+              showToast(`Motore ${m.code} eliminato`, "info");
+            });
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. MODALE DETTAGLIO SESSIONE (CON FALLBACK GRAFICO PRE VS POST)
+    // =========================================================================
+    function openSessionModal(sessionId) {
+      const s = db.sessions.find(x => x.id === sessionId);
+      if (!s) return;
+      currentModalSessionId = sessionId;
+      const m = db.motors.find(x => x.id === s.motorId);
+      const cm = m ? getModel(m.modelId) : null;
+
+      document.getElementById("smTitle").textContent = `Sessione ${m ? m.code : s.motorCode} ${cm ? "— " + cm.marca + " " + cm.nome : ""}`;
+      document.getElementById("smMeta").textContent = `${new Date(s.timestamp).toLocaleString("it-IT")} · Master: ${s.masterName} · Verso Slave: ${s.slaveDir} · Note: ${s.notes || "—"}`;
+
+      const pre = s.pre || {};
+      const post = s.post || {};
+      const preI = parseNum(pre.i), postI = parseNum(post.i);
+      const preR = parseNum(pre.rpm), postR = parseNum(post.rpm);
+      const dIPct = (preI && postI) ? ((postI - preI) / preI) * 100 : null;
+      const dRPct = (preR && postR) ? ((postR - preR) / preR) * 100 : null;
+      const eff = (postR && postI) ? postR / postI : ((preR && preI) ? preR / preI : null);
+
+      document.getElementById("smCards").innerHTML = `
+        <div class="kpi">
+          <div class="kpi-lbl">PRE-RODAGGIO</div>
+          <div class="mono" style="font-size:12px;margin-top:4px;">
+            I: <strong>${fmtNum(preI, 3, "A")}</strong> · RPM: <strong>${fmtInt(preR)}</strong><br/>
+            EMF: ${fmtNum(parseNum(pre.emf), 2, "V")} · Freno: <strong>${fmtInt(parseNum(pre.df), "g")}</strong> · Scint: ${pre.spark ?? "—"}
+          </div>
+        </div>
+        <div class="kpi" style="border-color:rgba(16,185,129,0.4);">
+          <div class="kpi-lbl text-green">POST-RODAGGIO</div>
+          <div class="mono" style="font-size:12px;margin-top:4px;">
+            I: <strong class="text-green">${fmtNum(postI, 3, "A")}</strong> · RPM: <strong class="text-cyan">${fmtInt(postR)}</strong><br/>
+            EMF: ${fmtNum(parseNum(post.emf), 2, "V")} · Freno: <strong>${fmtInt(parseNum(post.df), "g")}</strong> · Scint: ${post.spark ?? "—"}
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl text-amber">DELTA & EFFICIENZA</div>
+          <div class="mono" style="font-size:12px;margin-top:4px;">
+            Δ I: <strong class="${dIPct != null && dIPct <= 0 ? "text-green" : ""}">${dIPct != null ? dIPct.toFixed(1) + "%" : "—"}</strong> · Δ RPM: <strong class="text-cyan">${dRPct != null ? (dRPct > 0 ? "+" : "") + dRPct.toFixed(1) + "%" : "—"}</strong><br/>
+            Efficienza: <strong class="text-amber">${fmtInt(eff, "RPM/A")}</strong>
+          </div>
+        </div>
+      `;
+
+      // Precompila form modifica rapida
+      document.getElementById("esPreI").value = pre.i ?? "";
+      document.getElementById("esPreRpm").value = pre.rpm ?? "";
+      document.getElementById("esPreDf").value = pre.df ?? "";
+      document.getElementById("esPostI").value = post.i ?? "";
+      document.getElementById("esPostRpm").value = post.rpm ?? "";
+      document.getElementById("esPostDf").value = post.df ?? "";
+      document.getElementById("esPostEmf").value = post.emf ?? "";
+      document.getElementById("esPostSpark").value = post.spark ?? "";
+      document.getElementById("esNotes").value = s.notes ?? "";
+      document.getElementById("editSessionForm").classList.add("hidden");
+      document.getElementById("retroReadingForm").classList.add("hidden");
+
+      const hasRds = (s.readings && s.readings.length > 0);
+      currentModalChartMode = hasRds ? "curve" : "prepost";
+
+      const sw = document.getElementById("smChartSwitch");
+      const note = document.getElementById("smNoReadingsNote");
+      if (hasRds) {
+        note.classList.add("hidden");
+        sw.innerHTML = `
+          <button type="button" class="pill active" data-smode="curve">Curva Rodaggio (${s.readings.length})</button>
+          <button type="button" class="pill" data-smode="prepost">Confronto Pre vs Post</button>
+        `;
+        sw.querySelectorAll(".pill").forEach(b => b.addEventListener("click", () => {
+          currentModalChartMode = b.dataset.smode;
+          sw.querySelectorAll(".pill").forEach(x => x.classList.toggle("active", x.dataset.smode === currentModalChartMode));
+          renderSessionChart(s);
+        }));
+      } else {
+        note.classList.remove("hidden");
+        sw.innerHTML = `<span class="badge badge-cyan">Riepilogo Grafico Pre vs Post</span>`;
+      }
+
+      // Tabella letture
+      const tb = document.getElementById("smReadingsBody");
+      tb.innerHTML = !hasRds
+        ? `<tr><td colspan="8" class="text-dim" style="text-align:center;font-family:var(--font-sans);">Nessuna lettura intermedia registrata</td></tr>`
+        : s.readings.map(r => `
+          <tr>
+            <td>${r.minute}'</td><td class="text-cyan">F${r.phase}</td>
+            <td>${fmtNum(r.vMaster, 1)}</td><td class="text-amber" style="font-weight:700;">${fmtNum(r.iMaster, 3)}</td>
+            <td>${fmtNum(r.emf, 2)}</td><td>${fmtInt(r.rpm)}</td>
+            <td>${r.tMaster ?? "—"}/${r.tSlave ?? "—"}</td>
+            <td style="font-family:var(--font-sans);color:var(--muted);">${r.note || ""}</td>
+          </tr>
+        `).join("");
+
+      document.getElementById("sessionModal").classList.remove("hidden");
+      requestAnimationFrame(() => renderSessionChart(s));
+    }
+
+    function renderSessionChart(s) {
+      if (typeof Chart === "undefined") return;
+      const canvas = document.getElementById("sessionChartCanvas");
+      if (!canvas) return;
+      if (sessionChart) { sessionChart.destroy(); sessionChart = null; }
+
+      if (currentModalChartMode === "curve" && s.readings && s.readings.length > 0) {
+        sessionChart = new Chart(canvas.getContext("2d"), {
+          type: "line",
+          data: {
+            labels: s.readings.map(r => `${r.minute}' (F${r.phase})`),
+            datasets: [
+              { label: "I Master (A)", data: s.readings.map(r => r.iMaster), borderColor: "#f59e0b", yAxisID: "y", tension: 0.25, spanGaps: true, pointRadius: 4 },
+              { label: "Back-EMF (V)", data: s.readings.map(r => r.emf), borderColor: "#22d3ee", yAxisID: "y1", tension: 0.25, spanGaps: true, pointRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+              y: { position: "left", title: { display: true, text: "I Master (A)", color: "#f59e0b" }, ticks: { color: "#f59e0b", callback: v => Number(v).toFixed(3) }, grid: { color: "#1e293b" } },
+              y1: { position: "right", title: { display: true, text: "Back-EMF (V)", color: "#22d3ee" }, ticks: { color: "#22d3ee" }, grid: { drawOnChartArea: false } }
+            }
+          }
+        });
+      } else {
+        // Grafico a barre raggruppate Pre vs Post (doppio asse I e RPM)
+        const preI = parseNum(s.pre?.i), postI = parseNum(s.post?.i);
+        const preR = parseNum(s.pre?.rpm), postR = parseNum(s.post?.rpm);
+        sessionChart = new Chart(canvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: ["Pre-Rodaggio", "Post-Rodaggio"],
+            datasets: [
+              { label: "Corrente a Vuoto (A)", data: [preI, postI], backgroundColor: "rgba(245,158,11,0.75)", borderColor: "#f59e0b", borderWidth: 1, yAxisID: "y", borderRadius: 6 },
+              { label: "Regime (RPM)", data: [preR, postR], backgroundColor: "rgba(34,211,238,0.75)", borderColor: "#22d3ee", borderWidth: 1, yAxisID: "y1", borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: "#e2e8f0", font: { weight: "bold" } }, grid: { display: false } },
+              y: { position: "left", beginAtZero: true, title: { display: true, text: "Corrente (A)", color: "#f59e0b" }, ticks: { color: "#f59e0b", callback: v => Number(v).toFixed(3) }, grid: { color: "#1e293b" } },
+              y1: { position: "right", beginAtZero: true, title: { display: true, text: "RPM", color: "#22d3ee" }, ticks: { color: "#22d3ee" }, grid: { drawOnChartArea: false } }
+            }
+          }
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. CONFRONTO & GRAFICI (SCATTER ANTI-SOVRAPPOSIZIONE + BARRE ORIZZONTALI)
+    // =========================================================================
+    const scatterLabelPlugin = {
+      id: "scatterLabelPlugin",
+      afterDatasetsDraw(chart) {
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.font = "600 11px ui-monospace, Menlo, monospace";
+        const drawn = [];
+        chart.data.datasets.forEach((ds, dIdx) => {
+          const meta = chart.getDatasetMeta(dIdx);
+          meta.data.forEach((pt, idx) => {
+            const raw = ds.data[idx];
+            if (!raw || !raw.code) return;
+            let x = pt.x + 9;
+            let y = pt.y + 4;
+            // Sfalsamento verticale automatico se due etichette sono vicine
+            for (const p of drawn) {
+              if (Math.abs(p.x - x) < 70 && Math.abs(p.y - y) < 14) y -= 15;
+            }
+            drawn.push({ x, y });
+            ctx.fillStyle = ds.borderColor || "#f1f5f9";
+            ctx.fillText(raw.code, x, y);
+          });
+        });
+        ctx.restore();
+      }
+    };
+
+    const barValuePlugin = {
+      id: "barValuePlugin",
+      afterDatasetsDraw(chart) {
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.font = "600 11px ui-monospace, Menlo, monospace";
+        ctx.fillStyle = "#e2e8f0";
+        chart.data.datasets.forEach((ds, dIdx) => {
+          const meta = chart.getDatasetMeta(dIdx);
+          meta.data.forEach((bar, idx) => {
+            const val = ds.data[idx];
+            if (val === null || val === undefined) return;
+            const txt = ds._fmt ? ds._fmt(val) : String(val);
+            ctx.fillText(txt, bar.x + 6, bar.y + 4);
+          });
+        });
+        ctx.restore();
+      }
+    };
+
+    function renderCompare() {
+      const includePre = document.getElementById("cmpIncludePre").checked;
+      const fB = document.getElementById("cmpFilterBrand").value;
+      const fM = document.getElementById("cmpFilterModel").value;
+
+      const allSummaries = db.motors.map(getMotorSummary).filter(s =>
+        s.source === "Post" || s.source === "Scheda" || (includePre && s.source === "Pre")
+      );
+
+      // Pill rapide dei modelli presenti nel DB
+      const countsByMod = {};
+      allSummaries.forEach(s => { countsByMod[s.motor.modelId] = (countsByMod[s.motor.modelId] || 0) + 1; });
+      const pillsEl = document.getElementById("cmpModelPills");
+      pillsEl.innerHTML = `<button type="button" class="pill ${!fM ? "active" : ""}" data-pmod="">Tutti (${allSummaries.length})</button>` +
+        Object.entries(countsByMod).map(([mid, cnt]) => {
+          const cm = getModel(mid);
+          return `<button type="button" class="pill ${fM === mid ? "active" : ""}" data-pmod="${mid}">${cm ? cm.marca + " " + cm.nome : mid} (${cnt})</button>`;
+        }).join("");
+      pillsEl.querySelectorAll(".pill").forEach(b => b.addEventListener("click", () => {
+        document.getElementById("cmpFilterModel").value = b.dataset.pmod;
+        renderCompare();
+      }));
+
+      const rows = allSummaries.filter(s => {
+        if (fB && s.model?.marca !== fB) return false;
+        if (fM && s.motor.modelId !== fM) return false;
+        return true;
+      }).map(s => ({
+        ...s,
+        code: s.motor.code,
+        modelName: s.model ? `${s.model.marca} ${s.model.nome}` : "—",
+        status: s.motor.status
+      }));
+
+      // Avviso modelli misti
+      const distinctModels = new Set(rows.map(r => r.motor.modelId));
+      document.getElementById("cmpMixedWarning").classList.toggle("hidden", distinctModels.size <= 1);
+
+      // Ordinamento tabella
+      rows.sort((a, b) => {
+        const va = a[cmpSortCol], vb = b[cmpSortCol];
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        if (typeof va === "string") return cmpSortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return cmpSortAsc ? va - vb : vb - va;
+      });
+
+      const minVal = arr => arr.length ? Math.min(...arr) : null;
+      const maxVal = arr => arr.length ? Math.max(...arr) : null;
+      const bestI = minVal(rows.map(r => r.currentA).filter(x => x != null));
+      const bestRpm = maxVal(rows.map(r => r.rpm).filter(x => x != null));
+      const bestEff = maxVal(rows.map(r => r.rpmPerA).filter(x => x != null));
+      const bestEmf = maxVal(rows.map(r => r.emfV).filter(x => x != null));
+      const bestDf = maxVal(rows.map(r => r.downforceG).filter(x => x != null));
+      const bestDI = minVal(rows.map(r => r.deltaIPct).filter(x => x != null));
+
+      const tb = document.getElementById("compareTableBody");
+      tb.innerHTML = rows.length === 0
+        ? `<tr><td colspan="12" class="text-dim" style="text-align:center;padding:24px;font-family:var(--font-sans);">Nessun motore con dati registrati. Salva una sessione o carica i dati demo.</td></tr>`
+        : rows.map(r => `
+          <tr class="clickable" data-open-motor="${r.motor.id}">
+            <td style="font-weight:700;">${r.code}</td>
+            <td style="font-family:var(--font-sans);color:var(--muted);">${r.modelName}</td>
+            <td style="font-family:var(--font-sans);">${r.status}</td>
+            <td><span class="badge ${r.source === "Post" ? "badge-green" : "badge-amber"}">${r.source}</span></td>
+            <td class="${r.currentA === bestI ? "text-green" : "text-amber"}" style="${r.currentA === bestI ? "font-weight:700;" : ""}">${fmtNum(r.currentA, 3)}</td>
+            <td class="${r.rpm === bestRpm ? "text-green" : "text-cyan"}" style="${r.rpm === bestRpm ? "font-weight:700;" : ""}">${fmtInt(r.rpm)}</td>
+            <td class="${r.rpmPerA === bestEff ? "text-green" : ""}" style="${r.rpmPerA === bestEff ? "font-weight:700;" : ""}">${fmtInt(r.rpmPerA)}</td>
+            <td class="${r.emfV === bestEmf ? "text-green" : ""}">${fmtNum(r.emfV, 2)}</td>
+            <td class="${r.downforceG === bestDf ? "text-green" : ""}">${fmtInt(r.downforceG)}</td>
+            <td>${r.spark ?? "—"}</td>
+            <td class="${r.deltaIPct === bestDI ? "text-green" : ""}">${r.deltaIPct != null ? r.deltaIPct.toFixed(1) + "%" : "—"}</td>
+            <td>${r.deltaRpmPct != null ? (r.deltaRpmPct > 0 ? "+" : "") + r.deltaRpmPct.toFixed(1) + "%" : "—"}</td>
+          </tr>
+        `).join("");
+
+      tb.querySelectorAll("[data-open-motor]").forEach(tr => tr.addEventListener("click", () => {
+        const s = db.sessions.find(x => x.motorId === tr.dataset.openMotor);
+        if (s) openSessionModal(s.id);
+        else showToast("Nessuna sessione salvata per questo motore", "info");
+      }));
+
+      // Render Grafico 1 (Scatter) e Grafico 2 (Barre Orizzontali)
+      if (typeof Chart === "undefined") return;
+      renderCompareScatter(rows);
+      renderCompareBar(rows);
+    }
+
+    function renderCompareScatter(rows) {
+      const canvas = document.getElementById("compareScatterCanvas");
+      if (!canvas || canvas.offsetParent === null) return;
+      if (scatterChart) { scatterChart.destroy(); scatterChart = null; }
+
+      const valid = rows.filter(r => r.currentA != null && r.rpm != null);
+      // Raggruppa per coordinate coincidenti e applica micro-offset circolare
+      const groups = {};
+      valid.forEach(r => {
+        const key = `${r.currentA.toFixed(3)}_${Math.round(r.rpm / 50) * 50}`;
+        (groups[key] = groups[key] || []).push(r);
+      });
+
+      let hasOverlap = false;
+      const xVals = valid.map(r => r.currentA);
+      const yVals = valid.map(r => r.rpm);
+      const xSpan = Math.max(0.02, (Math.max(...xVals, 0.3) - Math.min(...xVals, 0.2)));
+      const ySpan = Math.max(1000, (Math.max(...yVals, 22000) - Math.min(...yVals, 18000)));
+
+      const datasets = valid.map((r, idx) => {
+        const key = `${r.currentA.toFixed(3)}_${Math.round(r.rpm / 50) * 50}`;
+        const grp = groups[key];
+        let plotX = r.currentA, plotY = r.rpm;
+        if (grp.length > 1) {
+          hasOverlap = true;
+          const pos = grp.indexOf(r);
+          const angle = (2 * Math.PI * pos) / grp.length;
+          plotX += Math.cos(angle) * xSpan * 0.035;
+          plotY += Math.sin(angle) * ySpan * 0.035;
+        }
+        const col = PALETTE[idx % PALETTE.length];
+        return {
+          label: r.code,
+          data: [{ x: plotX, y: plotY, realX: r.currentA, realY: r.rpm, code: r.code, model: r.modelName, eff: r.rpmPerA, df: r.downforceG, emf: r.emfV, dI: r.deltaIPct }],
+          backgroundColor: col, borderColor: col, pointRadius: 7, pointHoverRadius: 9
+        };
+      });
+
+      document.getElementById("scatterOverlapBadge").classList.toggle("hidden", !hasOverlap);
+
+      scatterChart = new Chart(canvas.getContext("2d"), {
+        type: "scatter",
+        data: { datasets },
+        plugins: [scatterLabelPlugin],
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          layout: { padding: { right: 55, top: 14 } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: c => {
+                  const d = c.raw;
+                  return [
+                    `${d.code} (${d.model})`,
+                    `I: ${d.realX.toFixed(3)} A · RPM: ${Math.round(d.realY)}`,
+                    `RPM/A: ${d.eff ? Math.round(d.eff) : "—"} · Freno: ${d.df ?? "—"} g`,
+                    `Back-EMF: ${d.emf != null ? d.emf.toFixed(2) + " V" : "—"} · Δ I: ${d.dI != null ? d.dI.toFixed(1) + "%" : "—"}`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "Corrente a Vuoto (A) — minore è meglio", color: "#f59e0b", font: { size: 11 } },
+              ticks: { color: "#94a3b8", callback: v => Number(v).toFixed(3) },
+              grid: { color: "#1e293b" }
+            },
+            y: {
+              title: { display: true, text: "RPM — maggiore è meglio", color: "#22d3ee", font: { size: 11 } },
+              ticks: { color: "#94a3b8", callback: v => Math.round(v) },
+              grid: { color: "#1e293b" }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCompareBar(rows) {
+      const canvas = document.getElementById("compareBarCanvas");
+      if (!canvas || canvas.offsetParent === null) return;
+      if (barChart) { barChart.destroy(); barChart = null; }
+
+      const metric = document.getElementById("cmpBarMetric").value;
+      const labels = rows.map(r => r.code);
+      let datasets = [];
+
+      if (metric === "prePostI") {
+        datasets = [
+          { label: "Pre (A)", data: rows.map(r => r.preI), backgroundColor: "rgba(148,163,184,0.65)", borderRadius: 4, _fmt: v => v.toFixed(3) + " A" },
+          { label: "Post (A)", data: rows.map(r => r.postI), backgroundColor: "rgba(16,185,129,0.8)", borderRadius: 4, _fmt: v => v.toFixed(3) + " A" }
+        ];
+      } else if (metric === "prePostRpm") {
+        datasets = [
+          { label: "Pre (RPM)", data: rows.map(r => r.preRpm), backgroundColor: "rgba(148,163,184,0.65)", borderRadius: 4, _fmt: v => Math.round(v) },
+          { label: "Post (RPM)", data: rows.map(r => r.postRpm), backgroundColor: "rgba(34,211,238,0.8)", borderRadius: 4, _fmt: v => Math.round(v) }
+        ];
+      } else {
+        const cfg = {
+          currentA:   { lbl: "I Vuoto (A)", col: "#f59e0b", fmt: v => v.toFixed(3) + " A" },
+          rpm:        { lbl: "RPM",         col: "#22d3ee", fmt: v => Math.round(v) + " RPM" },
+          rpmPerA:    { lbl: "RPM/A",       col: "#10b981", fmt: v => Math.round(v) },
+          downforceG: { lbl: "Freno (g)",   col: "#a78bfa", fmt: v => Math.round(v) + " g" },
+          emfV:       { lbl: "Back-EMF (V)",col: "#38bdf8", fmt: v => v.toFixed(2) + " V" },
+          deltaIPct:  { lbl: "Δ I (%)",     col: "#10b981", fmt: v => v.toFixed(1) + "%" }
+        }[metric];
+        datasets = [{
+          label: cfg.lbl,
+          data: rows.map(r => r[metric]),
+          backgroundColor: cfg.col,
+          borderRadius: 5,
+          _fmt: cfg.fmt
+        }];
+      }
+
+      barChart = new Chart(canvas.getContext("2d"), {
+        type: "bar",
+        data: { labels, datasets },
+        plugins: [barValuePlugin],
+        options: {
+          indexAxis: "y",
+          responsive: true, maintainAspectRatio: false, animation: false,
+          layout: { padding: { right: 64 } },
+          plugins: { legend: { display: datasets.length > 1, labels: { color: "#cbd5e1", font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { ticks: { color: "#f1f5f9", font: { family: "monospace", weight: "bold" } }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. CATALOGO MODELLI
+    // =========================================================================
+    function renderCatalog() {
+      const q = document.getElementById("catSearch").value.toLowerCase().trim();
+      const fB = document.getElementById("catFilterBrand").value;
+      const fC = document.getElementById("catFilterCan").value;
+      const all = getAllModels();
+
+      const filtered = all.filter(m => {
+        if (fB === "__custom__" && m.builtin) return false;
+        else if (fB && fB !== "__custom__" && m.marca !== fB) return false;
+        if (fC && m.cassa !== fC) return false;
+        if (q && !`${m.marca} ${m.nome} ${m.cassa}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("catStats").textContent = `Visualizzati ${filtered.length} su ${all.length} modelli (${BUILTIN_CATALOG.length} di serie + ${db.customModels.length} personalizzati)`;
+
+      document.getElementById("catalogGrid").innerHTML = filtered.map(m => `
+        <div class="card stack" style="gap:8px;padding:13px;${!m.builtin ? "border-color:rgba(245,158,11,0.45);" : ""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span class="badge badge-amber">${m.marca}</span>
+            <div style="display:flex;gap:4px;">
+              <span class="badge badge-cyan mono">${m.cassa}</span>
+              ${!m.builtin ? `<span class="badge badge-green">Custom</span>` : ""}
+            </div>
+          </div>
+          <div style="font-weight:700;font-size:14px;">${m.nome}</div>
+          <div class="kpi-grid" style="grid-template-columns:repeat(3, 1fr);">
+            <div class="kpi" style="padding:6px;"><div class="kpi-lbl">RPM@${m.voltRef}V</div><div class="mono text-cyan" style="font-size:12px;font-weight:700;">${fmtInt(m.rpmNom)}</div></div>
+            <div class="kpi" style="padding:6px;"><div class="kpi-lbl">Coppia</div><div class="mono" style="font-size:12px;font-weight:700;">${fmtInt(m.torque, "g·cm")}</div></div>
+            <div class="kpi" style="padding:6px;"><div class="kpi-lbl">I Attesa</div><div class="mono text-amber" style="font-size:11px;font-weight:700;">${m.iMin != null ? m.iMin.toFixed(2) + "-" + m.iMax.toFixed(2) + "A" : "—"}</div></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:auto;padding-top:6px;border-top:1px solid var(--border);">
+            <button class="btn btn-sm" data-cact="dup" data-cid="${m.id}">Duplica</button>
+            ${!m.builtin ? `<button class="btn btn-sm btn-amber-soft" data-cact="edit" data-cid="${m.id}">Modifica</button><button class="btn btn-sm btn-red-soft" data-cact="del" data-cid="${m.id}">✕</button>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-cact]").forEach(btn => btn.addEventListener("click", () => {
+        const cm = getModel(btn.dataset.cid);
+        const act = btn.dataset.cact;
+        if (act === "dup") openCatalogModal({ ...cm, id: "", nome: cm.nome + " (Custom)", builtin: false });
+        else if (act === "edit") openCatalogModal(cm);
+        else if (act === "del") {
+          openConfirm("Elimina Modello", `Eliminare "${cm.marca} ${cm.nome}"?`, () => {
+            db.customModels = db.customModels.filter(x => x.id !== cm.id);
+            saveDB(); renderAll(); showToast("Modello eliminato", "info");
+          });
+        }
+      }));
+    }
+
+    // =========================================================================
+    // 9. MODALI CREAZIONE MOTORE & MODELLO CATALOGO
+    // =========================================================================
+    function openMotorModal(m = null) {
+      document.getElementById("motorModalTitle").textContent = m ? `Modifica ${m.code}` : "Nuovo Motore";
+      document.getElementById("mId").value = m ? m.id : "";
+      document.getElementById("mCode").value = m ? m.code : "";
+      document.getElementById("mDate").value = m ? (m.purchaseDate || "") : new Date().toISOString().slice(0,10);
+      if (m && m.modelId) document.getElementById("mModelId").value = m.modelId;
+      document.getElementById("mStatus").value = m ? m.status : "Da rodare";
+      document.getElementById("mNotes").value = m ? (m.notes || "") : "";
+      document.getElementById("motorModal").classList.remove("hidden");
+    }
+
+    function openCatalogModal(cm = null, fromMotor = false) {
+      returnToMotorModal = fromMotor;
+      document.getElementById("catModalTitle").textContent = (cm && cm.id) ? `Modifica ${cm.nome}` : "Nuovo Modello Catalogo";
+      document.getElementById("cmId").value = cm?.id || "";
+      document.getElementById("cmBrand").value = cm?.marca || "";
+      document.getElementById("cmCan").value = cm?.cassa || "FK-180";
+      document.getElementById("cmName").value = cm?.nome || "";
+      document.getElementById("cmRpm").value = cm?.rpmNom ?? "";
+      document.getElementById("cmVolt").value = cm?.voltRef ?? 12.0;
+      document.getElementById("cmTorque").value = cm?.torque ?? "";
+      document.getElementById("cmIMin").value = cm?.iMin ?? "";
+      document.getElementById("cmIMax").value = cm?.iMax ?? "";
+      document.getElementById("catalogModal").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 10. EXPORT, IMPORT & DEMO
+    // =========================================================================
+    function downloadBlob(name, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = name; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadDemo() {
+      const m1 = { id: uid("m"), code: "K21-01", modelId: "nsr-k21", purchaseDate: "2026-11-10", status: "Rodato", notes: "NSR Mosler AW" };
+      const m2 = { id: uid("m"), code: "K21-02", modelId: "nsr-k21", purchaseDate: "2026-11-12", status: "Rodato", notes: "Gemello test valori coincidenti" };
+      const m3 = { id: uid("m"), code: "BK17-01", modelId: "nsr-bk17", purchaseDate: "2026-12-01", status: "Rodato", notes: "Molto fluido" };
+      const m4 = { id: uid("m"), code: "RS21-01", modelId: "rs-021", purchaseDate: "2026-12-05", status: "Rodato", notes: "Revoslot Porsche (spessore 7mm)" };
+      db.motors.push(m1, m2, m3, m4);
+
+      db.sessions.unshift(
+        {
+          id: uid("s"), motorId: m1.id, motorCode: m1.code, masterName: "NSR King 21K Master", chassis: "Anglewinder", slaveDir: "CW", timestamp: Date.now() - 86400000,
+          pre: { v: 12, i: 0.360, rpm: 21100, emf: 3.82, df: 168, spark: 2 },
+          post: { v: 12, i: 0.290, rpm: 21800, emf: 3.94, df: 168, spark: 0, temp: 37 },
+          notes: "Plateau a 35 min, pronto gara",
+          readings: [
+            { minute: 1, phase: 1, vMaster: 2.8, iMaster: 0.410, emf: 2.30, rpm: 4400, tMaster: 27, tSlave: 23, note: "Avvio" },
+            { minute: 15, phase: 2, vMaster: 4.2, iMaster: 0.430, emf: 3.25, rpm: 6800, tMaster: 34, tSlave: 25, note: "F2" },
+            { minute: 25, phase: 2, vMaster: 4.2, iMaster: 0.378, emf: 3.39, rpm: 7100, tMaster: 37, tSlave: 26, note: "Olio" },
+            { minute: 35, phase: 2, vMaster: 4.2, iMaster: 0.370, emf: 3.42, rpm: 7180, tMaster: 38, tSlave: 26, note: "Plateau" }
+          ]
+        },
+        {
+          // Stessi valori I e RPM di K21-01 per mostrare il fix anti-sovrapposizione, e 0 letture per il fallback Pre vs Post
+          id: uid("s"), motorId: m2.id, motorCode: m2.code, masterName: "NSR King 21K Master", chassis: "Anglewinder", slaveDir: "CW", timestamp: Date.now() - 43200000,
+          pre: { v: 12, i: 0.380, rpm: 20900, emf: 3.78, df: 170, spark: 2 },
+          post: { v: 12, i: 0.290, rpm: 21800, emf: 3.90, df: 170, spark: 1, temp: 36 },
+          notes: "Solo Pre/Post senza letture intermedie",
+          readings: []
+        },
+        {
+          id: uid("s"), motorId: m3.id, motorCode: m3.code, masterName: "NSR King 21K Master", chassis: "Sidewinder", slaveDir: "CCW", timestamp: Date.now() - 21600000,
+          pre: { v: 12, i: 0.265, rpm: 16900, emf: 3.55, df: 145, spark: 1 },
+          post: { v: 12, i: 0.215, rpm: 17450, emf: 3.65, df: 145, spark: 0, temp: 33 },
+          notes: "Zero scintillio", readings: []
+        },
+        {
+          id: uid("s"), motorId: m4.id, motorCode: m4.code, masterName: "NSR King 21K Master", chassis: "Anglewinder", slaveDir: "CW", timestamp: Date.now() - 3600000,
+          pre: { v: 12, i: 0.305, rpm: 20700, emf: 3.60, df: 132, spark: 2 },
+          post: { v: 12, i: 0.245, rpm: 21350, emf: 3.74, df: 132, spark: 0, temp: 35 },
+          notes: "Ottimo Revoslot", readings: []
+        }
+      );
+      saveDB(); renderAll();
+      showToast("Caricati 4 motori demo!", "success");
+    }
+
+    function renderAll() {
+      populateDropdowns();
+      updateCounters();
+      renderMotors();
+      renderCatalog();
+      if (activeTab === "compare") requestAnimationFrame(renderCompare);
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS
+    // =========================================================================
+    document.querySelectorAll(".nav-btn, .nav-mob-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.close).classList.add("hidden")));
+
+    document.getElementById("btnSlaveCW").addEventListener("click", () => { slaveDir = "CW"; updateRotationUI(); });
+    document.getElementById("btnSlaveCCW").addEventListener("click", () => { slaveDir = "CCW"; updateRotationUI(); });
+    document.querySelectorAll(".precheck").forEach(c => c.addEventListener("change", updateChecklist));
+    document.getElementById("liveMotorSelect").addEventListener("change", updateLiveModelSpecs);
+
+    document.getElementById("btnQuickNewMotor").addEventListener("click", () => openMotorModal(null));
+    document.getElementById("btnAddMotor").addEventListener("click", () => openMotorModal(null));
+    document.getElementById("btnAddCatalog").addEventListener("click", () => openCatalogModal(null, false));
+    document.getElementById("btnNewModelFromMotor").addEventListener("click", () => openCatalogModal(null, true));
+
+    document.getElementById("confirmCancel").addEventListener("click", () => document.getElementById("confirmModal").classList.add("hidden"));
+    document.getElementById("confirmOk").addEventListener("click", () => {
+      document.getElementById("confirmModal").classList.add("hidden");
+      if (confirmAction) confirmAction();
+      confirmAction = null;
+    });
+
+    // Timer
+    document.getElementById("btnTimerToggle").addEventListener("click", () => timerRunning ? stopTimer() : startTimer());
+    document.getElementById("btnTimerReset").addEventListener("click", () => { stopTimer(); phaseSec = 0; updateTimerDisplay(); });
+    document.getElementById("btnPrevPhase").addEventListener("click", () => selectPhase(activePhaseIdx - 1));
+    document.getElementById("btnNextPhase").addEventListener("click", () => selectPhase(activePhaseIdx + 1));
+    document.getElementById("phaseDurInput").addEventListener("change", e => {
+      phaseDurations[activePhaseIdx] = Math.max(1, Math.min(120, Number(e.target.value) || 1));
+      updateTimerDisplay();
+    });
+
+    // Lettura live
+    document.getElementById("readingForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const rd = {
+        minute: Math.round(totalSec / 60),
+        phase: activePhaseIdx + 1,
+        vMaster: parseNum(document.getElementById("rdVMaster").value),
+        iMaster: parseNum(document.getElementById("rdIMaster").value),
+        emf: parseNum(document.getElementById("rdEmf").value),
+        rpm: parseNum(document.getElementById("rdRpm").value),
+        tMaster: parseNum(document.getElementById("rdTMaster").value),
+        tSlave: parseNum(document.getElementById("rdTSlave").value),
+        note: document.getElementById("rdNote").value.trim()
+      };
+      if (rd.iMaster == null && rd.emf == null && rd.rpm == null && rd.tMaster == null && rd.tSlave == null && !rd.note) {
+        showToast("Inserisci almeno un valore o una nota", "warn"); return;
+      }
+      liveReadings.push(rd);
+      ["rdIMaster", "rdEmf", "rdRpm", "rdNote"].forEach(id => document.getElementById(id).value = "");
+      renderLiveReadings();
+    });
+    document.getElementById("liveY2Select").addEventListener("change", renderLiveChart);
+
+    ["preI", "postI", "preRpm", "postRpm", "preSpark", "postSpark"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateLiveDelta);
+      document.getElementById(id).addEventListener("change", updateLiveDelta);
+    });
+
+    // Salva sessione
+    document.getElementById("btnSaveSession").addEventListener("click", () => {
+      const mId = document.getElementById("liveMotorSelect").value;
+      if (!mId) { showToast("Seleziona o crea prima un motore slave", "warn"); return; }
+      const motor = db.motors.find(x => x.id === mId);
+      const sess = {
+        id: uid("s"), motorId: mId, motorCode: motor.code,
+        masterName: document.getElementById("liveMasterName").value.trim() || "Master",
+        chassis: document.getElementById("calcChassis").value,
+        slaveDir, timestamp: Date.now(),
+        pre: {
+          v: parseNum(document.getElementById("preV").value),
+          i: parseNum(document.getElementById("preI").value),
+          rpm: parseNum(document.getElementById("preRpm").value),
+          emf: parseNum(document.getElementById("preEmf").value),
+          df: parseNum(document.getElementById("preDf").value),
+          spark: parseNum(document.getElementById("preSpark").value),
+          notes: document.getElementById("preNotes").value.trim()
+        },
+        post: {
+          v: parseNum(document.getElementById("preV").value),
+          i: parseNum(document.getElementById("postI").value),
+          rpm: parseNum(document.getElementById("postRpm").value),
+          emf: parseNum(document.getElementById("postEmf").value),
+          df: parseNum(document.getElementById("postDf").value),
+          spark: parseNum(document.getElementById("postSpark").value),
+          temp: parseNum(document.getElementById("postTemp").value)
+        },
+        notes: document.getElementById("postNotes").value.trim(),
+        readings: [...liveReadings]
+      };
+      db.sessions.unshift(sess);
+      motor.status = document.getElementById("postStatus").value;
+      saveDB();
+
+      liveReadings = []; totalSec = 0; phaseSec = 0;
+      stopTimer(); renderLiveReadings(); updateTimerDisplay(); renderAll();
+      showToast(`Sessione salvata per ${motor.code}!`, "success");
+    });
+
+    // Form motore
+    document.getElementById("motorForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const id = document.getElementById("mId").value || uid("m");
+      const existing = db.motors.find(x => x.id === id);
+      const obj = {
+        ...(existing || {}),
+        id,
+        code: document.getElementById("mCode").value.trim(),
+        purchaseDate: document.getElementById("mDate").value,
+        modelId: document.getElementById("mModelId").value,
+        status: document.getElementById("mStatus").value,
+        notes: document.getElementById("mNotes").value.trim()
+      };
+      if (existing) Object.assign(existing, obj);
+      else db.motors.push(obj);
+      saveDB(); renderAll();
+      document.getElementById("motorModal").classList.add("hidden");
+      document.getElementById("liveMotorSelect").value = obj.id;
+      updateLiveModelSpecs();
+      showToast(`Motore ${obj.code} salvato`, "success");
+    });
+
+    // Form modello catalogo
+    document.getElementById("catalogForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const id = document.getElementById("cmId").value || uid("cm");
+      const obj = {
+        id,
+        marca: document.getElementById("cmBrand").value.trim(),
+        cassa: document.getElementById("cmCan").value,
+        nome: document.getElementById("cmName").value.trim(),
+        rpmNom: parseNum(document.getElementById("cmRpm").value),
+        voltRef: parseNum(document.getElementById("cmVolt").value) ?? 12,
+        torque: parseNum(document.getElementById("cmTorque").value),
+        iMin: parseNum(document.getElementById("cmIMin").value),
+        iMax: parseNum(document.getElementById("cmIMax").value),
+        builtin: false
+      };
+      const idx = db.customModels.findIndex(x => x.id === id);
+      if (idx >= 0) db.customModels[idx] = obj; else db.customModels.push(obj);
+      saveDB(); renderAll();
+      document.getElementById("catalogModal").classList.add("hidden");
+      if (returnToMotorModal) {
+        document.getElementById("mModelId").value = obj.id;
+        returnToMotorModal = false;
+      }
+      showToast(`Modello "${obj.marca} ${obj.nome}" salvato nel catalogo`, "success");
+    });
+
+    // Modale sessione: lettura retroattiva & modifica rapida
+    document.getElementById("btnToggleRetroForm").addEventListener("click", () => {
+      document.getElementById("retroReadingForm").classList.toggle("hidden");
+    });
+    document.getElementById("btnCancelRetro").addEventListener("click", () => {
+      document.getElementById("retroReadingForm").classList.add("hidden");
+    });
+    document.getElementById("retroReadingForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const s = db.sessions.find(x => x.id === currentModalSessionId);
+      if (!s) return;
+      s.readings = s.readings || [];
+      s.readings.push({
+        minute: parseNum(document.getElementById("rrMin").value) ?? 0,
+        phase: parseNum(document.getElementById("rrPhase").value) ?? 2,
+        vMaster: parseNum(document.getElementById("rrV").value),
+        iMaster: parseNum(document.getElementById("rrI").value),
+        emf: parseNum(document.getElementById("rrEmf").value),
+        rpm: parseNum(document.getElementById("rrRpm").value),
+        tMaster: null, tSlave: null, note: "Retroattiva"
+      });
+      s.readings.sort((a, b) => a.minute - b.minute);
+      saveDB();
+      openSessionModal(s.id);
+      showToast("Lettura retroattiva aggiunta", "success");
+    });
+
+    document.getElementById("btnToggleEditSession").addEventListener("click", () => {
+      document.getElementById("editSessionForm").classList.toggle("hidden");
+    });
+    document.getElementById("editSessionForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const s = db.sessions.find(x => x.id === currentModalSessionId);
+      if (!s) return;
+      s.pre = s.pre || {}; s.post = s.post || {};
+      s.pre.i = parseNum(document.getElementById("esPreI").value);
+      s.pre.rpm = parseNum(document.getElementById("esPreRpm").value);
+      s.pre.df = parseNum(document.getElementById("esPreDf").value);
+      s.post.i = parseNum(document.getElementById("esPostI").value);
+      s.post.rpm = parseNum(document.getElementById("esPostRpm").value);
+      s.post.df = parseNum(document.getElementById("esPostDf").value);
+      s.post.emf = parseNum(document.getElementById("esPostEmf").value);
+      s.post.spark = parseNum(document.getElementById("esPostSpark").value);
+      s.notes = document.getElementById("esNotes").value.trim();
+      saveDB(); renderAll(); openSessionModal(s.id);
+      showToast("Sessione aggiornata", "success");
+    });
+
+    // Filtri e ordinamento
+    ["motorSearch", "motorFilterBrand", "motorFilterModel", "motorFilterStatus"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderMotors);
+      document.getElementById(id).addEventListener("change", renderMotors);
+    });
+    ["cmpIncludePre", "cmpFilterBrand", "cmpFilterModel", "cmpBarMetric"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => { updateCounters(); renderCompare(); });
+    });
+    ["catSearch", "catFilterBrand", "catFilterCan"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderCatalog);
+      document.getElementById(id).addEventListener("change", renderCatalog);
+    });
+    document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+      const col = th.dataset.sort;
+      if (cmpSortCol === col) cmpSortAsc = !cmpSortAsc;
+      else { cmpSortCol = col; cmpSortAsc = (col === "code" || col === "currentA"); }
+      renderCompare();
+    }));
+
+    // Export / Import / Demo / Reset
+    document.getElementById("btnExpMotorsCsv").addEventListener("click", () => {
+      const h = ["Matricola","Marca","Modello","Cassa","Stato","Fonte","I_Vuoto_A","RPM","RPM_A","BackEMF_V","Freno_g","Scintillio","Delta_I_Pct","Note"];
+      const lines = [h.join(";")];
+      db.motors.map(getMotorSummary).forEach(s => {
+        lines.push([
+          s.motor.code, s.model?.marca || "", s.model?.nome || "", s.model?.cassa || "", s.motor.status, s.source,
+          s.currentA ?? "", s.rpm ?? "", s.rpmPerA ? Math.round(s.rpmPerA) : "", s.emfV ?? "", s.downforceG ?? "", s.spark ?? "",
+          s.deltaIPct != null ? s.deltaIPct.toFixed(1) : "", (s.motor.notes || "").replace(/[\r\n;]/g, " ")
+        ].join(";"));
+      });
+      downloadBlob(`slotbench_motori_${new Date().toISOString().slice(0,10)}.csv`, "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;");
+      showToast("CSV motori esportato", "success");
+    });
+
+    document.getElementById("btnExpSessionsCsv").addEventListener("click", () => {
+      const h = ["Data","Matricola","Master","Pre_I","Pre_RPM","Post_I","Post_RPM","Post_Freno_g","Minuto","Fase","I_Master","BackEMF","RPM_Live","Note"];
+      const lines = [h.join(";")];
+      db.sessions.forEach(s => {
+        const dt = new Date(s.timestamp).toISOString();
+        if (!s.readings || s.readings.length === 0) {
+          lines.push([dt, s.motorCode, s.masterName, s.pre?.i ?? "", s.pre?.rpm ?? "", s.post?.i ?? "", s.post?.rpm ?? "", s.post?.df ?? "", "", "", "", "", "", (s.notes || "").replace(/[\r\n;]/g, " ")].join(";"));
+        } else {
+          s.readings.forEach(r => {
+            lines.push([dt, s.motorCode, s.masterName, s.pre?.i ?? "", s.pre?.rpm ?? "", s.post?.i ?? "", s.post?.rpm ?? "", s.post?.df ?? "", r.minute, r.phase, r.iMaster ?? "", r.emf ?? "", r.rpm ?? "", (r.note || "").replace(/[\r\n;]/g, " ")].join(";"));
+          });
+        }
+      });
+      downloadBlob(`slotbench_sessioni_${new Date().toISOString().slice(0,10)}.csv`, "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;");
+      showToast("CSV sessioni esportato", "success");
+    });
+
+    document.getElementById("btnExpJson").addEventListener("click", () => {
+      downloadBlob(`slotbench_v12_backup_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(db, null, 2), "application/json");
+      showToast("Backup JSON scaricato", "success");
+    });
+
+    document.getElementById("inputImpJson").addEventListener("change", e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = ev => {
+        try {
+          const parsed = normalizeImportedData(JSON.parse(ev.target.result));
+          const merge = (dst, src) => src.forEach(it => {
+            const i = dst.findIndex(x => x.id === it.id);
+            if (i >= 0) dst[i] = it; else dst.push(it);
+          });
+          merge(db.customModels, parsed.customModels);
+          merge(db.motors, parsed.motors);
+          merge(db.sessions, parsed.sessions);
+          saveDB(); renderAll();
+          showToast("Backup JSON importato!", "success");
+        } catch (_) { showToast("File JSON non valido", "error"); }
+      };
+      rd.readAsText(f); e.target.value = "";
+    });
+
+    document.getElementById("btnLoadDemo").addEventListener("click", loadDemo);
+    document.getElementById("btnResetDb").addEventListener("click", () => {
+      openConfirm("Svuota Database", "Eliminare tutti i motori, le sessioni e i modelli personalizzati?", () => {
+        db = { version: "1.2", customModels: [], motors: [], sessions: [] };
+        liveReadings = [];
+        saveDB(); renderAll(); renderLiveReadings();
+        showToast("Database svuotato", "info");
+      });
+    });
+
+    // =========================================================================
+    // BOOTSTRAP
+    // =========================================================================
+    loadDB();
+    updateRotationUI();
+    renderPhases();
+    renderLiveReadings();
+    renderAll();
+    switchTab("live");
+  </script>
+</body>
+</html>
